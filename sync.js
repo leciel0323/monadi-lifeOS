@@ -45,7 +45,7 @@ function combine(local,cloud,remoteMeta,localPreferred){
  output.extra.goals=select(local.extra.goals,cloud.extra.goals,meta.goals||0,cm.goals||0,localPreferred)||{weight:''};
  return {output,mergedMeta};
 }
-function errorMessage(e){let m=String(e?.message||e);if(e?.code==='42P01'||m.includes('life_log_data'))return 'Supabaseの同期用テーブルが未作成の可能性があります';if(e?.code==='42501'||m.includes('row-level security'))return 'Supabaseのアクセス権設定を確認してください';return m}
+function errorMessage(e){const code=String(e?.code||'');const m=String(e?.message||e);if(code==='42P01'||code==='PGRST205')return 'テーブルがAPIから見つかりません（'+code+'：'+m+'）。SupabaseのプロジェクトとSchema Cacheを確認してください';if(code==='42501')return 'アクセス権限がありません（'+code+'：'+m+'）';return (code?'['+code+'] ':'')+m}
 async function sync(first=false){
  if(!user||!navigator.onLine){if(user)say('オフライン：端末内に保存中');return}
  if(pending){needsRun=true;return}
