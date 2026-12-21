@@ -169,9 +169,16 @@ function escapeText(t){return String(t??"")}
 function stamp(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
 function offsetDate(s,n){const d=stamp(s);d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function safeArray(x){return Array.isArray(x)?x:[]}
+// Carry habit names forward from the closest earlier day; never copy checkmarks.
+// Never overwrite existing daily records.
+function inheritedHabits(d){
+ const previous=Object.keys(db.days).filter(k=>k<d&&Array.isArray(db.days[k]?.habits)).sort().pop();
+ const names=previous?db.days[previous].habits.map(h=>h.t):db.templates;
+ return [...new Set(names.filter(t=>typeof t==="string"&&t.trim()))].map(t=>({t,d:false}));
+}
 function openDay(d){$('mealSaved').textContent="";if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(stamp(d).getTime()))return;
 date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
-day=db.days[d]??={events:[],tasks:[],habits:db.templates.map(t=>({t,d:false})),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
+day=db.days[d]??={events:[],tasks:[],habits:inheritedHabits(d),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
 day.habits=safeArray(day.habits);day.expenses=safeArray(day.expenses);
 $('weight').value=day.weight??"";$('weightGoal').value=extra.goals.weight??"";$('memo').value=day.memo??"";
 render();persist();loadExternal(d)}
