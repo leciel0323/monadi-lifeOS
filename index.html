@@ -336,6 +336,8 @@ document.addEventListener('pointerdown',event=>{if(!$('appMenu').hidden&&!event.
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('appMenu').hidden){setMenuOpen(false);$('menuToggle').focus()}});
 $('backup').onclick=()=>{setMenuOpen(false);const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('restoreBtn').onclick=()=>{setMenuOpen(false);$('restore').click()};
+$('loginBtn').onclick=()=>{$('syncStatus').textContent='ログイン機能を読み込み中です。通信状態を確認して再読み込みしてください';};
+window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT'&&e.target.type==='module')$('syncStatus').textContent='ログイン機能を読み込めません。通信状態を確認して再読み込みしてください';},true);
 window.lifeLogBridge={
  snapshot:()=>({db:JSON.parse(JSON.stringify(db)),extra:JSON.parse(JSON.stringify(extra))}),
  apply:payload=>{if(!payload?.db?.days||!Array.isArray(payload.db.templates)||!payload.extra)throw Error("Invalid sync data");db=JSON.parse(JSON.stringify(payload.db));extra=JSON.parse(JSON.stringify(payload.extra));extra.goals??={weight:""};extra.meals??={};openDay(date)},
