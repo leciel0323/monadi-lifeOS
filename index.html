@@ -172,14 +172,29 @@ function safeArray(x){return Array.isArray(x)?x:[]}
 // Carry habit names forward from the closest earlier day; never copy checkmarks.
 // Never overwrite existing daily records.
 function inheritedHabits(d){
- const previous=Object.keys(db.days).filter(k=>k<d&&Array.isArray(db.days[k]?.habits)).sort().pop();
+ const previous=Object.keys(db.days).filter(k=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k)&&k<d&&Array.isArray(db.days[k]?.habits)).sort().pop();
  const names=previous?db.days[previous].habits.map(h=>h.t):db.templates;
  return [...new Set(names.filter(t=>typeof t==="string"&&t.trim()))].map(t=>({t,d:false}));
+}
+// Reconcile already-created day records, without losing checked or edited items.
+function reconcileDailyHabits(d,record){
+ if(record.habitsCustomized)return;
+ const earlier=Object.keys(db.days).some(k=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k)&&k<d&&Array.isArray(db.days[k]?.habits));
+ if(!earlier)return;
+ const inherited=inheritedHabits(d),current=safeArray(record.habits);
+ const checked=new Map(current.filter(h=>h&&typeof h.t==="string").map(h=>[h.t,!!h.d]));
+ const names=new Set(inherited.map(h=>h.t));
+ const originalNames=current.filter(h=>h&&typeof h.t==="string").map(h=>h.t);
+ const isStarter=originalNames.length===db.templates.length&&originalNames.every((t,i)=>t===db.templates[i]);
+ const isLegacyStarter=originalNames.join("|")==="ストレッチ|Fit Boxing 10分|スペイン語|簿記";
+ const extras=(isStarter||isLegacyStarter)?current.filter(h=>h?.d&&!names.has(h.t)):current.filter(h=>h&&typeof h.t==="string"&&!names.has(h.t));
+ const next=[...inherited.map(h=>({t:h.t,d:checked.get(h.t)||false})),...extras.map(h=>({t:h.t,d:!!h.d}))];
+ if(JSON.stringify(current)!==JSON.stringify(next))record.habits=next;
 }
 function openDay(d){$('mealSaved').textContent="";if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(stamp(d).getTime()))return;
 date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
 day=db.days[d]??={events:[],tasks:[],habits:inheritedHabits(d),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
-day.habits=safeArray(day.habits);day.expenses=safeArray(day.expenses);
+day.habits=safeArray(day.habits);reconcileDailyHabits(d,day);day.expenses=safeArray(day.expenses);
 $('weight').value=day.weight??"";$('weightGoal').value=extra.goals.weight??"";$('memo').value=day.memo??"";
 render();persist();loadExternal(d)}
 function streakFor(text,selectedDate,checked){
@@ -190,7 +205,7 @@ return n;
 function render(){
 const host=$('habits');host.replaceChildren();let done=0;
 day.habits.forEach((item,i)=>{if(item.d)done++;const wrap=document.createElement("div");wrap.className="line";const check=document.createElement("input");check.type="checkbox";check.checked=!!item.d;check.setAttribute("aria-label",escapeText(item.t));check.onchange=()=>{item.d=check.checked;render();persist()};const name=document.createElement("span");name.className="habit-info";const title=document.createElement("span");title.textContent=escapeText(item.t);if(item.d)title.className="done";name.append(title);
-const streak=streakFor(item.t,date,!!item.d);const badge=document.createElement("small");badge.className="streak-text";badge.textContent=streak>0?(item.d?streak+"日連続": "前日まで"+streak+"日連続"):"今日からスタート";const progress=document.createElement("span");progress.className="habit-progress";progress.setAttribute("aria-label","7マス中"+Math.min(streak,7)+"マス達成");for(let j=0;j<7;j++){const sq=document.createElement("span");sq.className="habit-square"+(j<Math.min(streak,7)?" filled":"");progress.append(sq)}const meta=document.createElement("span");meta.className="habit-meta";meta.append(badge,progress);name.append(meta);const del=document.createElement("button");del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;day.habits.splice(i,1);db.templates=db.templates.filter(t=>t!==item.t);render();persist()};wrap.append(check,name,del);host.append(wrap)});
+const streak=streakFor(item.t,date,!!item.d);const badge=document.createElement("small");badge.className="streak-text";badge.textContent=streak>0?(item.d?streak+"日連続": "前日まで"+streak+"日連続"):"今日からスタート";const progress=document.createElement("span");progress.className="habit-progress";progress.setAttribute("aria-label","7マス中"+Math.min(streak,7)+"マス達成");for(let j=0;j<7;j++){const sq=document.createElement("span");sq.className="habit-square"+(j<Math.min(streak,7)?" filled":"");progress.append(sq)}const meta=document.createElement("span");meta.className="habit-meta";meta.append(badge,progress);name.append(meta);const del=document.createElement("button");del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;day.habits.splice(i,1);day.habitsCustomized=true;db.templates=db.templates.filter(t=>t!==item.t);render();persist()};wrap.append(check,name,del);host.append(wrap)});
 $('habitCount').textContent=done+"/"+day.habits.length+" 達成";
 const completed=day.habits.length,percent=completed?Math.round(done/completed*100):0;$('dayAchievement').textContent=done+" / "+completed+"（"+percent+"%）";$('dayProgress').value=percent;$('dayMood').textContent=day.mood?String(day.mood).replace(/[^\u0020-\uFFFF]/g,"").trim():"未記録";const moods=["つらい","いまいち","普通","良い","最高"];
 const moodBox=$('moods');moodBox.replaceChildren();
@@ -331,7 +346,7 @@ $('dayTitle').onclick=()=>{const picker=$('date');try{if(typeof picker.showPicke
 $('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>{const currentDate=today();openDay(currentDate);document.querySelector('.date-panel').scrollIntoView({block:'start',behavior:'instant'});};$('date').onchange=e=>openDay(e.target.value);
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
-$('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
+$('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t)){day.habits.push({t,d:false});day.habitsCustomized=true;}$('habitText').value="";render();persist()};
 $('addMeal').onclick=addMeal;$('foodSearch').onclick=searchFood;$('mealName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFood()}});$('mealName').addEventListener('input',()=>{foodSearchSeq++;$('foodSearch').disabled=false;clearFoodSelection()});$('mealGrams').addEventListener('input',updateKcalPreview);updateKcalPreview();
 
 function setMenuOpen(open){
