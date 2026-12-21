@@ -70,6 +70,22 @@ section{min-width:0}
 .food-choice{display:block;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere;padding:10px}
 .food-choice[aria-pressed="true"]{border:2px solid #a6e4ce;background:#3b666a}
 .full-add{width:100%}
+
+/* Date: always open, native picker on date text, frameless arrows */
+.date-panel .panel-body{border-top:0}
+.date-toolbar{display:flex;flex-wrap:nowrap;justify-content:center;gap:7px}
+.date-arrow{flex:0 0 auto;background:transparent;border:0;box-shadow:none;border-radius:0;padding:8px 5px;color:#a6e4ce;min-width:28px;white-space:nowrap}
+.date-picker-wrap{position:relative;flex:0 1 auto;min-width:0;display:flex;align-items:center;justify-content:center}
+.date-title-button{background:transparent;border:0;border-radius:0;padding:6px 2px;color:#a6e4ce;font-size:clamp(15px,4.4vw,21px);white-space:nowrap}
+.date-native-input{position:absolute;inset:0;width:100%!important;height:100%;opacity:0;cursor:pointer;padding:0;border:0;z-index:1}
+#todayBtn{flex:0 0 auto;white-space:nowrap;padding:8px 10px}
+.habit-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.habit-progress{display:inline-flex;align-items:center;gap:3px}
+.habit-square{box-sizing:border-box;display:block;width:9px;height:9px;border:1px solid #a6e4ce;background:transparent}
+.habit-square.filled{background:#a6e4ce}
+.mood-row .mood-option,.mood-row .mood-option[aria-pressed="true"]{border:0;border-radius:0;box-shadow:none;background:transparent;padding:8px 1px}
+.mood-row .mood-option[aria-pressed="true"] span:last-child{color:#a6e4ce;text-decoration:underline;text-underline-offset:4px}
+.mood-row .mood-option:focus-visible{outline:2px solid #a6e4ce}
 </style></head>
 <body><main>
 <header class="topbar">
@@ -84,9 +100,8 @@ section{min-width:0}
 <input id="restore" type="file" accept="application/json" hidden>
 </header>
 <div class="grid">
-<section class="panel" data-panel="date"><div class="panel-head"><strong>日付</strong></div><div class="panel-body">
-<div class="row toolbar"><button type="button" id="prevDate" aria-label="前の日">◀</button><span id="dayTitle"></span><button type="button" id="nextDate" aria-label="次の日">▶</button><button type="button" id="todayBtn">今日</button></div>
-<input id="date" type="date" aria-label="日付を選択">
+<section class="panel date-panel" data-panel="date"><div class="panel-body">
+<div class="row toolbar date-toolbar"><button class="date-arrow" type="button" id="prevDate" aria-label="前の日">◀</button><div class="date-picker-wrap"><button class="date-title-button" type="button" id="dayTitle" aria-label="日付を選択してカレンダーを開く"></button><input id="date" class="date-native-input" type="date" aria-label="カレンダーから日付を選択"></div><button class="date-arrow" type="button" id="nextDate" aria-label="次の日">▶</button><button type="button" id="todayBtn">今日</button></div>
 <div id="weather" aria-live="polite">天気を取得しています…</div>
 <div id="history" aria-live="polite">今日はなんの日？ を取得しています…</div>
 </div></section>
@@ -149,7 +164,7 @@ return n;
 function render(){
 const host=$('habits');host.replaceChildren();let done=0;
 day.habits.forEach((item,i)=>{if(item.d)done++;const wrap=document.createElement("div");wrap.className="line";const check=document.createElement("input");check.type="checkbox";check.checked=!!item.d;check.setAttribute("aria-label",escapeText(item.t));check.onchange=()=>{item.d=check.checked;render();persist()};const name=document.createElement("span");name.className="habit-info";const title=document.createElement("span");title.textContent=escapeText(item.t);if(item.d)title.className="done";name.append(title);
-const streak=streakFor(item.t,date,!!item.d);const badge=document.createElement("small");badge.className="streak-text";badge.textContent=streak>0?(item.d?streak+"日連続": "前日まで"+streak+"日連続"):"0日連続";name.append(badge);const del=document.createElement("button");del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;day.habits.splice(i,1);db.templates=db.templates.filter(t=>t!==item.t);render();persist()};wrap.append(check,name,del);host.append(wrap)});
+const streak=streakFor(item.t,date,!!item.d);const badge=document.createElement("small");badge.className="streak-text";badge.textContent=streak>0?(item.d?streak+"日連続": "前日まで"+streak+"日連続"):"今日からスタート";const progress=document.createElement("span");progress.className="habit-progress";progress.setAttribute("aria-label","7マス中"+Math.min(streak,7)+"マス達成");for(let j=0;j<7;j++){const sq=document.createElement("span");sq.className="habit-square"+(j<Math.min(streak,7)?" filled":"");progress.append(sq)}const meta=document.createElement("span");meta.className="habit-meta";meta.append(badge,progress);name.append(meta);const del=document.createElement("button");del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;day.habits.splice(i,1);db.templates=db.templates.filter(t=>t!==item.t);render();persist()};wrap.append(check,name,del);host.append(wrap)});
 $('habitCount').textContent=done+"/"+day.habits.length+" 達成";
 const moods=["つらい","いまいち","普通","良い","最高"];
 const moodBox=$('moods');moodBox.replaceChildren();
@@ -257,6 +272,7 @@ const el=$('history');el.replaceChildren();const text=document.createElement("sp
 await Promise.allSettled([w,h]);
 }
 document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(name==="date"){panel.classList.remove("collapsed");collapsed.date=false;return}if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
+$('dayTitle').onclick=()=>{const picker=$('date');try{if(typeof picker.showPicker==="function"){picker.showPicker();return}}catch(e){}picker.focus();picker.click()};
 $('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>openDay(today());$('date').onchange=e=>openDay(e.target.value);
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('sleep').oninput=e=>{day.sleep=e.target.value;persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
