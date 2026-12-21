@@ -4,7 +4,7 @@ const ui=window.lifeLogBridge.menu();
 const bridge=window.lifeLogBridge;
 const META_KEY='lifelog-sync-meta-v1',OWNER_KEY='lifelog-sync-owner-v1';
 function loadMeta(){try{let m=JSON.parse(localStorage.getItem(META_KEY));if(m&&typeof m==='object')return {days:m.days||{},meals:m.meals||{},templates:m.templates||0,goals:m.goals||0};}catch{}return {days:{},meals:{},templates:0,goals:0};}
-let meta=loadMeta(),before=bridge.snapshot(),user=null,initialized=false,starting=false,pending=false,timer=null,incoming=false,sequence=0;
+let meta=loadMeta(),before=bridge.snapshot(),user=null,initialized=false,starting=false,pending=false,timer=null,incoming=false,sequence=0,needsRun=false;
 function say(s){ui.status.textContent=s;}
 function showUser(u){user=u;ui.login.textContent=u?'ログイン済み':'ログイン';ui.logout.hidden=!u;if(!u){initialized=false;say('ログインすると自動同期できます');}}
 function saveMeta(){try{localStorage.setItem(META_KEY,JSON.stringify(meta))}catch{}}
@@ -17,7 +17,7 @@ function changed(){
  for(const day of new Set([...Object.keys(before.extra.meals||{}),...Object.keys(after.extra.meals||{})]))if(asJSON(before.extra.meals?.[day])!==asJSON(after.extra.meals?.[day]))meta.meals[day]=now;
  if(asJSON(before.db.templates)!==asJSON(after.db.templates))meta.templates=now;
  if(asJSON(before.extra.goals)!==asJSON(after.extra.goals))meta.goals=now;
- before=after;saveMeta();if(user&&initialized)queue();
+ before=after;sequence++;saveMeta();if(user&&initialized)queue();
 }
 window.lifeLogSync={changed};
 function queue(ms=1200){if(!user||!navigator.onLine)return;clearTimeout(timer);timer=setTimeout(()=>{timer=null;void sync()},ms)}
@@ -48,7 +48,7 @@ function combine(local,cloud,remoteMeta,localPreferred){
 function errorMessage(e){let m=String(e?.message||e);if(e?.code==='42P01'||m.includes('life_log_data'))return 'Supabaseの同期用テーブルが未作成の可能性があります';if(e?.code==='42501'||m.includes('row-level security'))return 'Supabaseのアクセス権設定を確認してください';return m}
 async function sync(first=false){
  if(!user||!navigator.onLine){if(user)say('オフライン：端末内に保存中');return}
- if(pending)return;
+ if(pending){needsRun=true;return}
  pending=true;const startedVersion=sequence; say('同期中…');
  try{
   const currentUser=user.id;
@@ -75,7 +75,7 @@ async function sync(first=false){
   localStorage.setItem('lifelog-sync-linked-'+currentUser,'true');
   initialized=true;say('同期済み · 自動同期中');
  }catch(e){initialized=true;say('同期エラー：'+errorMessage(e)+'。記録は端末に保存されています')}
- finally{pending=false}
+ finally{pending=false;if(needsRun&&user){needsRun=false;queue(250)}}
 }
 async function begin(u){
  if(!u){showUser(null);return}
