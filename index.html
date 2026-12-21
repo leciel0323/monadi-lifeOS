@@ -91,6 +91,9 @@ section{min-width:0}
 .mood-row .mood-option.selected,.mood-row .mood-option.selected[aria-pressed="true"]{outline:2px solid #a6e4ce;outline-offset:-2px;background:#193c42;border:0;border-radius:0}
 .mood-row .mood-option.selected span:last-child{text-decoration:none}
 #mealSaved{min-height:1em;color:#a6e4ce}
+.meal-input-row{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px;align-items:end}
+.meal-input-row label{min-width:0;margin:8px 0}
+.meal-input-row input{width:100%;min-width:0}
 </style></head>
 <body><main>
 <header class="topbar">
@@ -125,10 +128,9 @@ section{min-width:0}
 </div></section>
 <section class="panel" data-panel="meals"><button class="panel-head" type="button" aria-expanded="true"><strong>食事</strong><span class="mini" id="foodTotal"></span><span class="chevron">▼</span></button><div class="panel-body stack">
 <div class="meal-tabs" id="mealTabs" role="tablist" aria-label="食事区分"></div><div id="mealList"></div><div>
-<label>食べたもの<input id="mealName" placeholder="例：ヨーグルト、商品名" autocomplete="off"></label>
+<div class="meal-input-row"><label>食べたもの<input id="mealName" placeholder="例：ヨーグルト" autocomplete="off"></label><label>食べた量 (g)<input id="mealGrams" type="number" min="1" max="10000" step="1" inputmode="decimal" value="100"></label></div>
 <div class="food-search"><button id="foodSearch" type="button">食品を検索</button><small id="foodSearchStatus" role="status">食品名を入力して検索</small></div>
 <div id="foodResults" class="food-results" role="group" aria-label="検索した食品の候補"></div><div id="mealSaved" class="mini" role="status"></div>
-<label>食べた量 (g)<input id="mealGrams" type="number" min="1" max="10000" step="1" inputmode="decimal" value="100"></label>
 <div><span class="mini">推定カロリー</span><output id="mealKcalPreview" class="kcal-preview">食品を選択すると計算します</output></div>
 <small>日本食品標準成分表2020年版（八訂）の食品データから検索します。食品の種類・調理方法・量によって実際の値と異なります。未登録の食品はカロリー未取得で記録できます。</small>
 <button type="button" id="addMeal" class="action full-add">食事を追加</button></div>
