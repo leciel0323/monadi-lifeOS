@@ -120,7 +120,7 @@ section{min-width:0}
 </div></section>
 <section class="panel" data-panel="health"><button class="panel-head" type="button" aria-expanded="true"><strong>体調</strong><span class="chevron">▼</span></button><div class="panel-body stack">
 <div>気分</div><div class="mood-row" id="moods"></div>
-<label>睡眠 (時間)<input id="sleep" type="number" min="0" max="24" step="0.5" inputmode="decimal"></label>
+
 <div class="row"><span>水分</span><strong id="water"></strong><span class="mini">目安 2,000ml</span></div><div id="waterBottles" class="water-bottles" aria-label="水分摂取量のボトル表示"></div><div class="row"><button id="waterPlus" type="button">＋250ml</button><button id="waterMinus" type="button">−250ml</button></div>
 </div></section>
 <section class="panel" data-panel="meals"><button class="panel-head" type="button" aria-expanded="true"><strong>食事</strong><span class="mini" id="foodTotal"></span><span class="chevron">▼</span></button><div class="panel-body stack">
@@ -142,13 +142,24 @@ section{min-width:0}
 const $=id=>document.getElementById(id);
 const DATA_KEY="monadi-v1",EXTRA_KEY="lifelog-v2",UI_KEY="lifelog-collapsed";
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const defaults=()=>({version:1,templates:["ストレッチ","Fit Boxing 10分","スペイン語","簿記"],days:{}});
+const defaults=()=>({version:1,templates:["デュオリンゴ","簿記の勉強"],days:{}});
 function load(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}
 let db=load(DATA_KEY,defaults()), extra=load(EXTRA_KEY,{goals:{weight:""},meals:{}}),collapsed=load(UI_KEY,{});
 if(!db||typeof db!=="object"||!db.days||!Array.isArray(db.templates))db=defaults();
 if(!extra||typeof extra!=="object")extra={goals:{weight:""},meals:{}};
 extra.goals??={weight:""};extra.meals??={};
 if(!collapsed||typeof collapsed!=="object")collapsed={};
+// Replace only untouched legacy starter habits; retain custom habits and past records.
+const legacyStarter=["ストレッチ","Fit Boxing 10分","スペイン語","簿記"];
+if(db.templates.length===legacyStarter.length&&db.templates.every((t,i)=>t===legacyStarter[i])){
+  db.templates=["デュオリンゴ","簿記の勉強"];
+  const todayKey=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
+  const current=db.days[todayKey];
+  if(current&&Array.isArray(current.habits)&&current.habits.length===legacyStarter.length&&current.habits.every((h,i)=>h.t===legacyStarter[i]&&!h.d)){
+    current.habits=db.templates.map(t=>({t,d:false}));
+  }
+}
+
 let date=today(),day,requestId=0,activeMeal="朝食",selectedFood=null,foodSearchSeq=0;
 function persist(){try{localStorage.setItem(DATA_KEY,JSON.stringify(db));localStorage.setItem(EXTRA_KEY,JSON.stringify(extra));$('notice').textContent="端末に保存済み"}catch{$('notice').textContent="保存できませんでした。バックアップしてください"}}
 function escapeText(t){return String(t??"")}
@@ -159,7 +170,7 @@ function openDay(d){$('mealSaved').textContent="";if(!/^\d{4}-\d{2}-\d{2}$/.test
 date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
 day=db.days[d]??={events:[],tasks:[],habits:db.templates.map(t=>({t,d:false})),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
 day.habits=safeArray(day.habits);day.expenses=safeArray(day.expenses);
-$('weight').value=day.weight??"";$('weightGoal').value=extra.goals.weight??"";$('sleep').value=day.sleep??"";$('memo').value=day.memo??"";
+$('weight').value=day.weight??"";$('weightGoal').value=extra.goals.weight??"";$('memo').value=day.memo??"";
 render();persist();loadExternal(d)}
 function streakFor(text,selectedDate,checked){
 let current=checked?selectedDate:offsetDate(selectedDate,-1),n=0;
@@ -279,7 +290,7 @@ await Promise.allSettled([w,h]);
 document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(name==="date"){panel.classList.remove("collapsed");collapsed.date=false;return}if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
 $('dayTitle').onclick=()=>{const picker=$('date');try{if(typeof picker.showPicker==="function"){picker.showPicker();return}}catch(e){}picker.focus();picker.click()};
 $('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>openDay(today());$('date').onchange=e=>openDay(e.target.value);
-$('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('sleep').oninput=e=>{day.sleep=e.target.value;persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
+$('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
 $('addMeal').onclick=addMeal;$('foodSearch').onclick=searchFood;$('mealName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFood()}});$('mealName').addEventListener('input',()=>{foodSearchSeq++;$('foodSearch').disabled=false;clearFoodSelection()});$('mealGrams').addEventListener('input',updateKcalPreview);updateKcalPreview();
