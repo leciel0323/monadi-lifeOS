@@ -321,15 +321,7 @@ await Promise.allSettled([w,h]);
 }
 document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(name==="date"){panel.classList.remove("collapsed");collapsed.date=false;return}if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
 $('dayTitle').onclick=()=>{const picker=$('date');try{if(typeof picker.showPicker==="function"){picker.showPicker();return}}catch(e){}picker.focus();picker.click()};
-$('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>
-window.lifeLogBridge={
- snapshot:()=>({db:JSON.parse(JSON.stringify(db)),extra:JSON.parse(JSON.stringify(extra))}),
- apply:payload=>{if(!payload?.db?.days||!Array.isArray(payload.db.templates)||!payload.extra)throw Error("Invalid sync data");db=JSON.parse(JSON.stringify(payload.db));extra=JSON.parse(JSON.stringify(payload.extra));extra.goals??={weight:""};extra.meals??={};openDay(date)},
- menu:()=>({login:$('loginBtn'),logout:$('logoutBtn'),status:$('syncStatus')}),
- closeMenu:()=>setMenuOpen(false)
-};
-
-openDay(today());$('date').onchange=e=>openDay(e.target.value);
+$('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>openDay(today());$('date').onchange=e=>openDay(e.target.value);
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
@@ -344,6 +336,12 @@ document.addEventListener('pointerdown',event=>{if(!$('appMenu').hidden&&!event.
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('appMenu').hidden){setMenuOpen(false);$('menuToggle').focus()}});
 $('backup').onclick=()=>{setMenuOpen(false);const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('restoreBtn').onclick=()=>{setMenuOpen(false);$('restore').click()};
+window.lifeLogBridge={
+ snapshot:()=>({db:JSON.parse(JSON.stringify(db)),extra:JSON.parse(JSON.stringify(extra))}),
+ apply:payload=>{if(!payload?.db?.days||!Array.isArray(payload.db.templates)||!payload.extra)throw Error("Invalid sync data");db=JSON.parse(JSON.stringify(payload.db));extra=JSON.parse(JSON.stringify(payload.extra));extra.goals??={weight:""};extra.meals??={};openDay(date)},
+ menu:()=>({login:$('loginBtn'),logout:$('logoutBtn'),status:$('syncStatus')}),
+ closeMenu:()=>setMenuOpen(false)
+};
 $('restore').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const o=JSON.parse(await file.text()),next=o.db&&o.format?.startsWith("lifelog-v")?o.db:o,more=o.db&&o.format?.startsWith("lifelog-v")?o.extra:extra;if(!next||next.version!==1||!Array.isArray(next.templates)||typeof next.days!=="object"||!next.days)throw Error("invalid");if(!confirm("今の記録をバックアップで置き換えますか？"))return;db=next;extra=more||{goals:{weight:""},meals:{}};extra.goals??={weight:""};extra.meals??={};openDay(date);persist()}catch{$('notice').textContent="バックアップを読み込めませんでした"}finally{e.target.value=""}};
 openDay(today());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&date===lastDate&&today()!==lastDate)openDay(today());lastDate=today()});
