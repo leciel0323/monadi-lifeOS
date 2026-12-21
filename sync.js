@@ -6,7 +6,7 @@ const META_KEY='lifelog-sync-meta-v1',OWNER_KEY='lifelog-sync-owner-v1';
 function loadMeta(){try{let m=JSON.parse(localStorage.getItem(META_KEY));if(m&&typeof m==='object')return {days:m.days||{},meals:m.meals||{},templates:m.templates||0,goals:m.goals||0};}catch{}return {days:{},meals:{},templates:0,goals:0};}
 let meta=loadMeta(),before=bridge.snapshot(),user=null,initialized=false,starting=false,pending=false,timer=null,incoming=false,sequence=0,needsRun=false;
 function say(s){ui.status.textContent=s;}
-function showUser(u){user=u;ui.login.textContent=u?'ログイン済み':'ログイン';ui.logout.hidden=!u;if(!u){initialized=false;say('ログインすると自動同期できます');}}
+function showUser(u){user=u;ui.login.textContent=u?'ログイン済み':'ログイン';ui.logout.hidden=!u;if(!u){initialized=false;say('ログインすると複数端末間でデータの同期ができます');}}
 function saveMeta(){try{localStorage.setItem(META_KEY,JSON.stringify(meta))}catch{}}
 function snapshot(){return bridge.snapshot()}
 function asJSON(v){return JSON.stringify(v);}
