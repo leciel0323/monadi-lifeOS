@@ -30,20 +30,32 @@ button:disabled{opacity:.6;cursor:default}
 #dayTitle{font-size:20px;color:#a6e4ce}
 section{min-width:0}
 @media(max-width:360px){.panel-head strong{font-size:15px}.panel-body{padding:9px}.mood-row button{font-size:10px}}
+
+.weight-readout{padding:9px 2px}
+.weight-readout .big{font-size:32px;overflow-wrap:anywhere}
+.weight-remaining{color:#a6e4ce;font-size:18px;margin-top:6px}
+.meal-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.meal-tabs button{padding:11px 2px;font-size:13px}
+.meal-tabs button[aria-selected="true"]{background:#3b666a;border:2px solid #a6e4ce}
+.kcal-preview{display:block;min-height:36px;padding:8px;color:#a6e4ce;border:1px solid #527779;line-height:1.5}
+.mood-option{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px}
+.mood-option svg{width:min(100%,52px);height:auto}
+.water-bottles{display:flex;flex-wrap:wrap;align-items:end;gap:7px;padding:8px 0}
+.bottle svg{display:block}
 </style></head>
 <body><main>
 <header><small>PERSONAL CONTROL CENTER</small><img src="character.png" alt="花を持つドット絵キャラクター"></header>
 <div class="grid">
-<section class="panel" data-panel="date"><button class="panel-head" type="button" aria-expanded="true"><strong>日付</strong><span class="chevron">▼</span></button><div class="panel-body">
+<section class="panel" data-panel="date"><div class="panel-head"><strong>日付</strong></div><div class="panel-body">
 <div class="row toolbar"><button type="button" id="prevDate" aria-label="前の日">◀</button><span id="dayTitle"></span><button type="button" id="nextDate" aria-label="次の日">▶</button><button type="button" id="todayBtn">今日</button></div>
 <input id="date" type="date" aria-label="日付を選択">
 <div id="weather" aria-live="polite">天気を取得しています…</div>
-<div id="history" aria-live="polite">過去の出来事を取得しています…</div>
+<div id="history" aria-live="polite">今日はなんの日？ を取得しています…</div>
 </div></section>
 <section class="panel" data-panel="weight"><button class="panel-head" type="button" aria-expanded="true"><strong>体重と目標</strong><span class="chevron">▼</span></button><div class="panel-body stack">
-<label>今日の体重 (kg)<input id="weight" type="number" min="0" step="0.1" inputmode="decimal" placeholder="例：70.5"></label>
+<div class="weight-readout"><div class="mini">現在の体重</div><div><span id="weightCurrent" class="big">--</span> <span>kg</span></div><div id="weightRemaining" class="weight-remaining">目標体重を登録してください</div></div><label>今日の体重 (kg)<input id="weight" type="number" min="0" step="0.1" inputmode="decimal" placeholder="例：70.5"></label>
 <label>目標体重 (kg)<input id="weightGoal" type="number" min="0" step="0.1" inputmode="decimal" placeholder="目標を入力"></label>
-<small id="weightDiff"></small>
+
 </div></section>
 <section class="panel" data-panel="habits"><button class="panel-head" type="button" aria-expanded="true"><strong>習慣</strong><span class="mini" id="habitCount"></span><span class="chevron">▼</span></button><div class="panel-body">
 <div id="habits"></div><div class="add"><input id="habitText" placeholder="新しい習慣" aria-label="新しい習慣"><button id="addHabit" type="button">追加</button></div>
@@ -51,14 +63,13 @@ section{min-width:0}
 <section class="panel" data-panel="health"><button class="panel-head" type="button" aria-expanded="true"><strong>体調</strong><span class="chevron">▼</span></button><div class="panel-body stack">
 <div>気分</div><div class="mood-row" id="moods"></div>
 <label>睡眠 (時間)<input id="sleep" type="number" min="0" max="24" step="0.5" inputmode="decimal"></label>
-<div class="row"><span>水分</span><strong id="water"></strong><button id="waterMinus" type="button">−200ml</button><button id="waterPlus" type="button">＋200ml</button></div>
+<div class="row"><span>水分</span><strong id="water"></strong><span class="mini">目安 2,000ml</span></div><div id="waterBottles" class="water-bottles" aria-label="水分摂取量のボトル表示"></div><div class="row"><button id="waterMinus" type="button">−250ml</button><button id="waterPlus" type="button">＋250ml</button></div>
 </div></section>
 <section class="panel" data-panel="meals"><button class="panel-head" type="button" aria-expanded="true"><strong>食事</strong><span class="mini" id="foodTotal"></span><span class="chevron">▼</span></button><div class="panel-body stack">
-<div id="mealList"></div>
-<div><label>食事区分<select id="mealType"><option>朝食</option><option>昼食</option><option>夕食</option><option>間食</option></select></label>
+<div class="meal-tabs" id="mealTabs" role="tablist" aria-label="食事区分"></div><div id="mealList"></div><div>
 <label>食べたもの<input id="mealName" placeholder="例：卵サンド" autocomplete="off"></label>
-<div class="food-fields"><label>カロリー (kcal)<input id="mealKcal" type="number" min="0" step="1" inputmode="decimal" placeholder="任意"></label><label>たんぱく質 (g)<input id="mealP" type="number" min="0" step=".1" inputmode="decimal" placeholder="任意"></label><label>脂質 (g)<input id="mealF" type="number" min="0" step=".1" inputmode="decimal" placeholder="任意"></label><label>炭水化物 (g)<input id="mealC" type="number" min="0" step=".1" inputmode="decimal" placeholder="任意"></label></div>
-<button type="button" id="addMeal" class="action">食事を追加</button></div>
+<div class="food-fields"><label>カロリー (kcal)<output id="mealKcalPreview" class="kcal-preview">PFCの入力で自動計算</output></label><label>たんぱく質 (g)<input id="mealP" type="number" min="0" step=".1" inputmode="decimal" placeholder="任意"></label><label>脂質 (g)<input id="mealF" type="number" min="0" step=".1" inputmode="decimal" placeholder="任意"></label><label>炭水化物 (g)<input id="mealC" type="number" min="0" step=".1" inputmode="decimal" placeholder="任意"></label></div>
+<small>カロリーは入力したP・F・Cをもとに 4・9・4 kcal/g で計算します。食品名のみからは計算できません。</small><button type="button" id="addMeal" class="action">食事を追加</button></div>
 </div></section>
 <section class="panel" data-panel="memo"><button class="panel-head" type="button" aria-expanded="true"><strong>メモ</strong><span class="chevron">▼</span></button><div class="panel-body"><textarea id="memo" placeholder="思いついたこと、今日の記録…" aria-label="メモ"></textarea></div></section>
 </div>
@@ -76,7 +87,7 @@ if(!db||typeof db!=="object"||!db.days||!Array.isArray(db.templates))db=defaults
 if(!extra||typeof extra!=="object")extra={goals:{weight:""},meals:{}};
 extra.goals??={weight:""};extra.meals??={};
 if(!collapsed||typeof collapsed!=="object")collapsed={};
-let date=today(),day,requestId=0;
+let date=today(),day,requestId=0,activeMeal="朝食";
 function persist(){try{localStorage.setItem(DATA_KEY,JSON.stringify(db));localStorage.setItem(EXTRA_KEY,JSON.stringify(extra));$('notice').textContent="端末に保存済み"}catch{$('notice').textContent="保存できませんでした。バックアップしてください"}}
 function escapeText(t){return String(t??"")}
 function stamp(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
@@ -92,26 +103,53 @@ function render(){
 const host=$('habits');host.replaceChildren();let done=0;
 day.habits.forEach((item,i)=>{if(item.d)done++;const wrap=document.createElement("div");wrap.className="line";const check=document.createElement("input");check.type="checkbox";check.checked=!!item.d;check.setAttribute("aria-label",escapeText(item.t));check.onchange=()=>{item.d=check.checked;render();persist()};const name=document.createElement("span");name.textContent=escapeText(item.t);if(item.d)name.className="done";const del=document.createElement("button");del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;day.habits.splice(i,1);db.templates=db.templates.filter(t=>t!==item.t);render();persist()};wrap.append(check,name,del);host.append(wrap)});
 $('habitCount').textContent=done+"/"+day.habits.length+" 達成";
-const moods=[["😔","つらい"],["😕","いまいち"],["😐","普通"],["🙂","良い"],["😄","最高"]];
+const moods=["つらい","いまいち","普通","良い","最高"];
 const moodBox=$('moods');moodBox.replaceChildren();
-moods.forEach(([emoji,name])=>{const btn=document.createElement("button");btn.type="button";btn.textContent=emoji+" "+name;const active=String(day.mood??"").includes(name)||(name==="普通"&&String(day.mood??"").includes("普通"));btn.setAttribute("aria-pressed",String(active));btn.onclick=()=>{day.mood=emoji+" "+name;render();persist()};moodBox.append(btn)});
-$('water').textContent=Math.max(0,Number(day.water)||0)*200+"ml";
+moods.forEach((name,i)=>{const btn=document.createElement("button");btn.type="button";btn.className="mood-option";const art=document.createElement("span");art.innerHTML=makeMoodArt(i);const caption=document.createElement("span");caption.textContent=name;btn.append(art,caption);const active=String(day.mood??"").includes(name);btn.setAttribute("aria-pressed",String(active));btn.setAttribute("aria-label","気分："+name);btn.onclick=()=>{day.mood=name;render();persist()};moodBox.append(btn)});
+const ml=getWaterMl();$('water').textContent=ml+"ml";renderBottles(ml);
 const w=Number(day.weight),g=Number(extra.goals.weight);
-$('weightDiff').textContent=day.weight!==""&&extra.goals.weight!==""&&w>0&&g>0?"目標まで "+Math.abs(w-g).toFixed(1)+"kg（"+(w>g?"あと減らす":"目標以下")+"）":"";
+$('weightCurrent').textContent=day.weight!==""&&w>0?w.toFixed(1):"--";$('weightRemaining').textContent=(day.weight!==""&&extra.goals.weight!==""&&w>0&&g>0)?(w>g?"目標まであと "+(w-g).toFixed(1)+"kg":w===g?"目標達成":"目標より "+(g-w).toFixed(1)+"kg 下回っています"):"体重と目標を入力してください";
 renderMeals();
 }
-function renderMeals(){const meals=safeArray(extra.meals[date]);const root=$('mealList');root.replaceChildren();let total=0,hasKcal=false;
-meals.forEach((meal,i)=>{const div=document.createElement("div");div.className="line";const label=document.createElement("span");let tail=meal.kcal!==null&&Number.isFinite(Number(meal.kcal))?" / "+meal.kcal+"kcal":"";label.textContent=(meal.type||"食事")+"｜"+meal.name+tail;const btn=document.createElement("button");btn.textContent="×";btn.setAttribute("aria-label",meal.name+"を削除");btn.onclick=()=>{meals.splice(i,1);persist();renderMeals()};div.append(label,btn);root.append(div);if(meal.kcal!==null&&meal.kcal!==""&&Number.isFinite(Number(meal.kcal))){total+=Number(meal.kcal);hasKcal=true}});
-if(!meals.length){const p=document.createElement("small");p.textContent="まだ食事の記録はありません";root.append(p)}
-$('foodTotal').textContent=meals.length+"件"+(hasKcal?" / "+Math.round(total)+"kcal":"");
+
+function mealCalories(m){if(m.kcal!==null&&m.kcal!==""&&Number.isFinite(Number(m.kcal)))return Number(m.kcal);return null}
+function renderMeals(){
+const tabs=$('mealTabs');tabs.replaceChildren();
+for(const name of ["朝食","昼食","夕食","間食"]){const b=document.createElement("button");b.type="button";b.textContent=name;b.setAttribute("role","tab");b.setAttribute("aria-selected",String(activeMeal===name));b.onclick=()=>{activeMeal=name;renderMeals()};tabs.append(b)}
+const meals=safeArray(extra.meals[date]);const root=$('mealList');root.replaceChildren();let sum=0,unknown=0;
+meals.forEach((meal,i)=>{const cal=mealCalories(meal);if(cal===null)unknown++;else sum+=cal;if((meal.type||"朝食")!==activeMeal)return;
+const div=document.createElement("div");div.className="line";const label=document.createElement("span");label.textContent=meal.name+(cal!==null?" / "+Math.round(cal)+"kcal":" / 栄養情報なし");
+const btn=document.createElement("button");btn.textContent="×";btn.setAttribute("aria-label",meal.name+"を削除");btn.onclick=()=>{meals.splice(i,1);persist();renderMeals()};div.append(label,btn);root.append(div)});
+if(!root.children.length){const p=document.createElement("small");p.textContent=activeMeal+"の記録はありません";root.append(p)}
+$('foodTotal').textContent=meals.length+"件"+(meals.length>unknown?" / "+Math.round(sum)+"kcal":"")+(unknown?"（未計算 "+unknown+"件）":"");
 }
-function addMeal(){const name=$('mealName').value.trim();if(!name){$('mealName').focus();return}
+function updateKcalPreview(){
+const vals=['mealP','mealF','mealC'].map(id=>$(id).value.trim());
+$('mealKcalPreview').textContent=vals.some(v=>v==="")?"P・F・Cをすべて入力してください":Math.round(Number(vals[0])*4+Number(vals[1])*9+Number(vals[2])*4)+" kcal（自動計算）";
+}
+function addMeal(){
+const name=$('mealName').value.trim();if(!name){$('mealName').focus();return}
 const num=id=>{const v=$(id).value.trim();return v===""?null:Math.max(0,Number(v))};
-(extra.meals[date]??=[]).push({type:$('mealType').value,name,kcal:num('mealKcal'),p:num('mealP'),f:num('mealF'),c:num('mealC')});
-['mealName','mealKcal','mealP','mealF','mealC'].forEach(id=>$(id).value="");persist();renderMeals()}
+const p=num('mealP'),f=num('mealF'),c=num('mealC');
+const kcal=p===null||f===null||c===null?null:Math.round(p*4+f*9+c*4);
+(extra.meals[date]??=[]).push({type:activeMeal,name,kcal,p,f,c});
+['mealName','mealP','mealF','mealC'].forEach(id=>$(id).value="");updateKcalPreview();persist();renderMeals();
+}
+const pixel = (draw,cls="")=>'<svg viewBox="0 0 16 16" width="52" height="52" class="'+cls+'" role="img" aria-hidden="true" shape-rendering="crispEdges"><path fill="#a6e4ce" d="M4 1h8v2h2v2h1v7h-1v2h-2v1H4v-1H2v-2H1V5h1V3h2z"/><path fill="#102c32" d="M4 2h8v1H4zM2 5h1v7H2zM13 5h1v7h-1zM4 13h8v1H4zM5 6h2v2H5zM10 6h2v2h-2z"/>'+draw+'</svg>';
+function makeMoodArt(i){
+const paths=['M5 12h6v-1H5zM5 11h1V9H5zM10 9h1v2h-1z','M5 11h6v-1H5zM5 10h1V9H5zM10 9h1v1h-1z','M5 10h6v1H5z','M5 10h1v1H5zM6 11h4v1H6zM10 10h1v1h-1z','M5 9h1v2H5zM6 11h4v2H6zM10 9h1v2h-1z'];
+return pixel('<path fill="#102c32" d="'+paths[i]+'"/>');
+}
+function getWaterMl(){return Number.isFinite(Number(day.waterMl))?Math.max(0,Number(day.waterMl)):Math.max(0,Number(day.water)||0)*200}
+function renderBottles(ml){
+const b=$('waterBottles');b.replaceChildren();
+for(let i=0;i<8;i++){const fill=Math.max(0,Math.min(250,ml-i*250))/250;const svg=document.createElement("div");svg.className="bottle";svg.setAttribute("aria-label",(i+1)+"本目："+Math.round(fill*250)+"ml");
+svg.innerHTML='<svg viewBox="0 0 28 58" width="30" height="60" aria-hidden="true"><path d="M9 2h10v7H9zM9 9h10v5l5 7v29l-4 5H8l-4-5V21l5-7z" fill="none" stroke="#a6e4ce" stroke-width="2"/><rect x="6" y="'+(51-fill*29)+'" width="16" height="'+(fill*29)+'" fill="#a6e4ce"/></svg>';b.append(svg)}
+if(ml>2000){const tag=document.createElement("small");tag.textContent="＋"+(ml-2000)+"ml";b.append(tag)}
+}
 function weatherName(code){if(code===0)return"快晴";if(code<=3)return"晴れ・くもり";if(code<=48)return"霧";if(code<=67)return"雨";if(code<=77)return"雪";if(code<=82)return"にわか雨";if(code<=86)return"雪";if(code>=95)return"雷雨";return"くもり"}
 async function loadExternal(forDate){
-const id=++requestId;$('weather').textContent="東京の天気：取得中…";$('history').textContent="過去の今日：取得中…";
+const id=++requestId;$('weather').textContent="東京の天気：取得中…";$('history').textContent="今日はなんの日？：取得中…";
 const month=Number(forDate.slice(5,7)),dd=Number(forDate.slice(8,10));
 const weatherUrl="https://api.open-meteo.com/v1/forecast?latitude=35.6762&longitude=139.6503&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&past_days=0&forecast_days=16";
 const w=fetch(weatherUrl).then(r=>{if(!r.ok)throw Error("weather");return r.json()}).then(v=>{if(id!==requestId)return;const i=v.daily?.time?.indexOf(forDate)??-1;
@@ -121,19 +159,19 @@ const d=v.daily;$('weather').textContent="東京の天気（予報） "+weatherN
 const wikiTitle=month+"月"+dd+"日",wikiUrl="https://ja.wikipedia.org/wiki/"+encodeURIComponent(wikiTitle);
 const h=fetch("https://ja.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext&origin=*&page="+encodeURIComponent(wikiTitle)).then(r=>{if(!r.ok)throw Error("wiki");return r.json()}).then(v=>{if(id!==requestId)return;const raw=v.parse?.wikitext||"";const header=raw.match(/^==\s*(?:出来事|できごと)\s*==\s*$/m);let pick="";
 if(header){let seg=raw.slice(header.index+header[0].length).split(/^==[^=]/m)[0];const options=seg.split("\n").filter(x=>/^\*\s*\[?\[?\d{3,4}年/.test(x));if(options.length){let line=options[(month*31+dd)%options.length];line=line.replace(/^\*\s*/,"").replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,"$2").replace(/\[\[([^\]]+)\]\]/g,"$1").replace(/\{\{[^{}]*\}\}/g,"").replace(/<[^>]+>/g,"").replace(/'{2,}/g,"").replace(/\[[^\]]+\]/g,"").trim();pick=line.slice(0,180)}}
-const el=$('history');el.replaceChildren();const text=document.createElement("span");text.textContent=pick?"過去の今日： "+pick+"　":"過去の今日：Wikipediaで出来事を見る　";const a=document.createElement("a");a.href=wikiUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="出典";el.append(text,a)
-}).catch(()=>{if(id!==requestId)return;const el=$('history');el.replaceChildren();el.append(document.createTextNode("過去の今日：取得できませんでした　"));const a=document.createElement("a");a.href=wikiUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Wikipediaで確認";el.append(a)});
+const el=$('history');el.replaceChildren();const text=document.createElement("span");text.textContent=pick?"今日はなんの日？： "+pick+"　":"今日はなんの日？：Wikipediaで確認　";const a=document.createElement("a");a.href=wikiUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="出典";el.append(text,a)
+}).catch(()=>{if(id!==requestId)return;const el=$('history');el.replaceChildren();el.append(document.createTextNode("今日はなんの日？：取得できませんでした　"));const a=document.createElement("a");a.href=wikiUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Wikipediaで確認";el.append(a)});
 await Promise.allSettled([w,h]);
 }
-document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
+document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(name==="date"){panel.classList.remove("collapsed");collapsed.date=false;return}if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
 $('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>openDay(today());$('date').onchange=e=>openDay(e.target.value);
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('sleep').oninput=e=>{day.sleep=e.target.value;persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
-$('waterMinus').onclick=()=>{day.water=Math.max(0,(Number(day.water)||0)-1);render();persist()};$('waterPlus').onclick=()=>{day.water=(Number(day.water)||0)+1;render();persist()};
+$('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
-$('addMeal').onclick=addMeal;
-$('backup').onclick=()=>{const blob=new Blob([JSON.stringify({format:"lifelog-v2",db,extra},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('addMeal').onclick=addMeal;['mealP','mealF','mealC'].forEach(id=>$(id).addEventListener('input',updateKcalPreview));updateKcalPreview();
+$('backup').onclick=()=>{const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('restoreBtn').onclick=()=>$('restore').click();
-$('restore').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const o=JSON.parse(await file.text()),next=o.format==="lifelog-v2"?o.db:o,more=o.format==="lifelog-v2"?o.extra:extra;if(!next||next.version!==1||!Array.isArray(next.templates)||typeof next.days!=="object"||!next.days)throw Error("invalid");if(!confirm("今の記録をバックアップで置き換えますか？"))return;db=next;extra=more||{goals:{weight:""},meals:{}};extra.goals??={weight:""};extra.meals??={};openDay(date);persist()}catch{$('notice').textContent="バックアップを読み込めませんでした"}finally{e.target.value=""}};
+$('restore').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const o=JSON.parse(await file.text()),next=o.db&&o.format?.startsWith("lifelog-v")?o.db:o,more=o.db&&o.format?.startsWith("lifelog-v")?o.extra:extra;if(!next||next.version!==1||!Array.isArray(next.templates)||typeof next.days!=="object"||!next.days)throw Error("invalid");if(!confirm("今の記録をバックアップで置き換えますか？"))return;db=next;extra=more||{goals:{weight:""},meals:{}};extra.goals??={weight:""};extra.meals??={};openDay(date);persist()}catch{$('notice').textContent="バックアップを読み込めませんでした"}finally{e.target.value=""}};
 openDay(today());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&date===lastDate&&today()!==lastDate)openDay(today());lastDate=today()});
 let lastDate=today();
