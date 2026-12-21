@@ -86,6 +86,11 @@ section{min-width:0}
 .mood-row .mood-option,.mood-row .mood-option[aria-pressed="true"]{border:0;border-radius:0;box-shadow:none;background:transparent;padding:8px 1px}
 .mood-row .mood-option[aria-pressed="true"] span:last-child{color:#a6e4ce;text-decoration:underline;text-underline-offset:4px}
 .mood-row .mood-option:focus-visible{outline:2px solid #a6e4ce}
+.day-summary{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;border-top:1px dashed #527779;margin-top:12px;padding-top:12px}
+.day-summary>div{min-width:0}.day-summary .summary-big,.day-summary .summary-mood{font-size:18px;color:#a6e4ce;margin-top:6px}.day-summary progress{height:10px;margin-top:7px}
+.mood-row .mood-option.selected,.mood-row .mood-option.selected[aria-pressed="true"]{outline:2px solid #a6e4ce;outline-offset:-2px;background:#193c42;border:0;border-radius:0}
+.mood-row .mood-option.selected span:last-child{text-decoration:none}
+#mealSaved{min-height:1em;color:#a6e4ce}
 </style></head>
 <body><main>
 <header class="topbar">
@@ -103,7 +108,7 @@ section{min-width:0}
 <section class="panel date-panel" data-panel="date"><div class="panel-body">
 <div class="row toolbar date-toolbar"><button class="date-arrow" type="button" id="prevDate" aria-label="前の日">◀</button><div class="date-picker-wrap"><button class="date-title-button" type="button" id="dayTitle" aria-label="日付を選択してカレンダーを開く"></button><input id="date" class="date-native-input" type="date" aria-label="カレンダーから日付を選択"></div><button class="date-arrow" type="button" id="nextDate" aria-label="次の日">▶</button><button type="button" id="todayBtn">今日</button></div>
 <div id="weather" aria-live="polite">天気を取得しています…</div>
-<div id="history" aria-live="polite">今日はなんの日？ を取得しています…</div>
+<div id="history" aria-live="polite">今日はなんの日？ を取得しています…</div><div class="day-summary"><div><small>習慣の達成度</small><div id="dayAchievement" class="summary-big">0 / 0（0%）</div><progress id="dayProgress" max="100" value="0" aria-label="習慣の達成度"></progress></div><div><small>今日の気分</small><div id="dayMood" class="summary-mood">未記録</div></div></div>
 </div></section>
 <section class="panel" data-panel="weight"><button class="panel-head" type="button" aria-expanded="true"><strong>体重と目標</strong><span class="chevron">▼</span></button><div class="panel-body stack">
 <div class="weight-readout"><div class="mini">現在の体重</div><div><span id="weightCurrent" class="big">--</span> <span>kg</span></div><div id="weightRemaining" class="weight-remaining">目標体重を登録してください</div></div><label>今日の体重 (kg)<input id="weight" type="number" min="0" step="0.1" inputmode="decimal" placeholder="例：70.5"></label>
@@ -122,7 +127,7 @@ section{min-width:0}
 <div class="meal-tabs" id="mealTabs" role="tablist" aria-label="食事区分"></div><div id="mealList"></div><div>
 <label>食べたもの<input id="mealName" placeholder="例：ヨーグルト、商品名" autocomplete="off"></label>
 <div class="food-search"><button id="foodSearch" type="button">食品を検索</button><small id="foodSearchStatus" role="status">食品名を入力して検索</small></div>
-<div id="foodResults" class="food-results" role="group" aria-label="検索した食品の候補"></div>
+<div id="foodResults" class="food-results" role="group" aria-label="検索した食品の候補"></div><div id="mealSaved" class="mini" role="status"></div>
 <label>食べた量 (g)<input id="mealGrams" type="number" min="1" max="10000" step="1" inputmode="decimal" value="100"></label>
 <div><span class="mini">推定カロリー</span><output id="mealKcalPreview" class="kcal-preview">食品を選択すると計算します</output></div>
 <small>Open Food Factsの登録情報から食品を探します。食品の種類・商品・量によって実際の値と異なるため、候補を確認して選択してください。未登録の食品はカロリー未取得で記録できます。</small>
@@ -150,7 +155,7 @@ function escapeText(t){return String(t??"")}
 function stamp(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
 function offsetDate(s,n){const d=stamp(s);d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function safeArray(x){return Array.isArray(x)?x:[]}
-function openDay(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(stamp(d).getTime()))return;
+function openDay(d){$('mealSaved').textContent="";if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(stamp(d).getTime()))return;
 date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
 day=db.days[d]??={events:[],tasks:[],habits:db.templates.map(t=>({t,d:false})),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
 day.habits=safeArray(day.habits);day.expenses=safeArray(day.expenses);
@@ -166,9 +171,9 @@ const host=$('habits');host.replaceChildren();let done=0;
 day.habits.forEach((item,i)=>{if(item.d)done++;const wrap=document.createElement("div");wrap.className="line";const check=document.createElement("input");check.type="checkbox";check.checked=!!item.d;check.setAttribute("aria-label",escapeText(item.t));check.onchange=()=>{item.d=check.checked;render();persist()};const name=document.createElement("span");name.className="habit-info";const title=document.createElement("span");title.textContent=escapeText(item.t);if(item.d)title.className="done";name.append(title);
 const streak=streakFor(item.t,date,!!item.d);const badge=document.createElement("small");badge.className="streak-text";badge.textContent=streak>0?(item.d?streak+"日連続": "前日まで"+streak+"日連続"):"今日からスタート";const progress=document.createElement("span");progress.className="habit-progress";progress.setAttribute("aria-label","7マス中"+Math.min(streak,7)+"マス達成");for(let j=0;j<7;j++){const sq=document.createElement("span");sq.className="habit-square"+(j<Math.min(streak,7)?" filled":"");progress.append(sq)}const meta=document.createElement("span");meta.className="habit-meta";meta.append(badge,progress);name.append(meta);const del=document.createElement("button");del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;day.habits.splice(i,1);db.templates=db.templates.filter(t=>t!==item.t);render();persist()};wrap.append(check,name,del);host.append(wrap)});
 $('habitCount').textContent=done+"/"+day.habits.length+" 達成";
-const moods=["つらい","いまいち","普通","良い","最高"];
+const completed=day.habits.length,percent=completed?Math.round(done/completed*100):0;$('dayAchievement').textContent=done+" / "+completed+"（"+percent+"%）";$('dayProgress').value=percent;$('dayMood').textContent=day.mood?String(day.mood).replace(/[^\u0020-\uFFFF]/g,"").trim():"未記録";const moods=["つらい","いまいち","普通","良い","最高"];
 const moodBox=$('moods');moodBox.replaceChildren();
-moods.forEach((name,i)=>{const btn=document.createElement("button");btn.type="button";btn.className="mood-option";const art=document.createElement("span");art.innerHTML=makeMoodArt(i);const caption=document.createElement("span");caption.textContent=name;btn.append(art,caption);const active=String(day.mood??"").includes(name);btn.setAttribute("aria-pressed",String(active));btn.setAttribute("aria-label","気分："+name);btn.onclick=()=>{day.mood=name;render();persist()};moodBox.append(btn)});
+moods.forEach((name,i)=>{const btn=document.createElement("button");btn.type="button";btn.className="mood-option";const art=document.createElement("span");art.innerHTML=makeMoodArt(i);const caption=document.createElement("span");caption.textContent=name;btn.append(art,caption);const active=String(day.mood??"").includes(name);btn.classList.toggle("selected",active);btn.setAttribute("aria-pressed",String(active));btn.setAttribute("aria-label","気分："+name);btn.onclick=()=>{day.mood=name;render();persist()};moodBox.append(btn)});
 const ml=getWaterMl();$('water').textContent=ml+"ml";renderBottles(ml);
 const w=Number(day.weight),g=Number(extra.goals.weight);
 $('weightCurrent').textContent=day.weight!==""&&w>0?w.toFixed(1):"--";$('weightRemaining').textContent=(day.weight!==""&&extra.goals.weight!==""&&w>0&&g>0)?(w>g?"目標まであと "+(w-g).toFixed(1)+"kg":w===g?"目標達成":"目標より "+(g-w).toFixed(1)+"kg 下回っています"):"体重と目標を入力してください";
@@ -189,9 +194,9 @@ $('foodTotal').textContent=meals.length+"件"+(meals.length>unknown?" / "+Math.r
 
 function foodKcalPer100(product){
 const nutrients=product.nutriments||{};
-const direct=Number(nutrients["energy-kcal_100g"]);
+const direct=nutrients["energy-kcal_100g"]==null?NaN:Number(nutrients["energy-kcal_100g"]);
 if(Number.isFinite(direct)&&direct>=0&&direct<1000)return direct;
-const energy=Number(nutrients["energy_100g"]);
+const energy=nutrients["energy_100g"]==null?NaN:Number(nutrients["energy_100g"]);
 if(Number.isFinite(energy)&&energy>=0&&energy<4200)return energy/4.184;
 return null;
 }
@@ -211,7 +216,7 @@ try{
 const uri="https://world.openfoodfacts.org/cgi/search.pl?search_terms="+encodeURIComponent(query)+"&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,product_name_ja,brands,nutriments,quantity";
 const response=await fetch(uri,{headers:{Accept:"application/json"}});
 if(!response.ok)throw new Error("network");
-const json=await response.json();if(id!==foodSearchSeq)return;
+const json=await response.json();if(id!==foodSearchSeq)return;if(!Array.isArray(json.products))throw Error("Invalid food data");
 const foods=safeArray(json.products).map(p=>({...p,kcal100:foodKcalPer100(p)})).filter(p=>p.kcal100!==null&&String(p.product_name_ja||p.product_name||"").trim());
 const match=foods.filter(p=>{const name=String(p.product_name_ja||p.product_name||"");return name.toLocaleLowerCase().includes(query.toLocaleLowerCase())});
 const candidates=(match.length?match:foods).slice(0,8);
@@ -226,7 +231,7 @@ const name=$('mealName').value.trim();if(!name){$('mealName').focus();return}
 const grams=Number($('mealGrams').value);
 if(!Number.isFinite(grams)||grams<=0){$('mealGrams').focus();return}
 const kcal=selectedFood?Math.round(selectedFood.kcal100*grams/100):null;
-(extra.meals[date]??=[]).push({type:activeMeal,name,kcal,grams,p:null,f:null,c:null,source:selectedFood?.source||null,code:selectedFood?.code||null});
+(extra.meals[date]??=[]).push({type:activeMeal,name,kcal,grams,p:null,f:null,c:null,source:selectedFood?.source||null,code:selectedFood?.code||null});$('mealSaved').textContent=activeMeal+"に「"+name+"」を保存しました"+(kcal===null?"（カロリー未取得）":"");
 $('mealName').value="";selectedFood=null;$('foodResults').replaceChildren();$('foodSearchStatus').textContent="食品名を入力して検索";$('mealGrams').value="100";updateKcalPreview();persist();renderMeals();
 }
 const pixel = (draw,cls="")=>'<svg viewBox="0 0 16 16" width="52" height="52" class="'+cls+'" role="img" aria-hidden="true" shape-rendering="crispEdges"><path fill="#a6e4ce" d="M4 1h8v2h2v2h1v7h-1v2h-2v1H4v-1H2v-2H1V5h1V3h2z"/><path fill="#102c32" d="M4 2h8v1H4zM2 5h1v7H2zM13 5h1v7h-1zM4 13h8v1H4zM5 6h2v2H5zM10 6h2v2h-2z"/>'+draw+'</svg>';
@@ -277,7 +282,7 @@ $('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('sleep').oninput=e=>{day.sleep=e.target.value;persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
-$('addMeal').onclick=addMeal;$('foodSearch').onclick=searchFood;$('mealName').addEventListener('input',()=>{foodSearchSeq++;$('foodSearch').disabled=false;clearFoodSelection()});$('mealGrams').addEventListener('input',updateKcalPreview);updateKcalPreview();
+$('addMeal').onclick=addMeal;$('foodSearch').onclick=searchFood;$('mealName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFood()}});$('mealName').addEventListener('input',()=>{foodSearchSeq++;$('foodSearch').disabled=false;clearFoodSelection()});$('mealGrams').addEventListener('input',updateKcalPreview);updateKcalPreview();
 
 function setMenuOpen(open){
 const menu=$('appMenu'),button=$('menuToggle');
