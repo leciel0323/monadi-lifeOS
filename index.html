@@ -101,7 +101,7 @@ section{min-width:0}
 <div class="menu-wrapper">
 <button id="menuToggle" class="menu-toggle" type="button" aria-label="メニューを開く" aria-controls="appMenu" aria-expanded="false"><span></span><span></span><span></span></button>
 <nav id="appMenu" class="app-menu" aria-label="アプリのメニュー" hidden>
-<button type="button" id="loginBtn">ログイン</button><div id="syncStatus" role="status" class="sync-status">ログインすると自動同期できます</div><button type="button" id="logoutBtn" hidden>ログアウト</button><button type="button" id="backup">バックアップ</button>
+<button type="button" id="loginBtn">ログイン</button><div id="syncStatus" role="status" class="sync-status">ログインすると複数端末間でデータの同期ができます</div><button type="button" id="logoutBtn" hidden>ログアウト</button><button type="button" id="backup">バックアップ</button>
 <button type="button" id="restoreBtn">復元</button>
 </nav>
 </div>
@@ -321,7 +321,7 @@ await Promise.allSettled([w,h]);
 }
 document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(name==="date"){panel.classList.remove("collapsed");collapsed.date=false;return}if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
 $('dayTitle').onclick=()=>{const picker=$('date');try{if(typeof picker.showPicker==="function"){picker.showPicker();return}}catch(e){}picker.focus();picker.click()};
-$('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>openDay(today());$('date').onchange=e=>openDay(e.target.value);
+$('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>{const currentDate=today();openDay(currentDate);document.querySelector('.date-panel').scrollIntoView({block:'start',behavior:'instant'});};$('date').onchange=e=>openDay(e.target.value);
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
