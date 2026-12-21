@@ -43,8 +43,8 @@ section{min-width:0}
 .water-bottles{display:flex;flex-wrap:wrap;align-items:end;gap:7px;padding:8px 0}
 .bottle svg{display:block}
 
-.topbar{position:relative;display:flex;justify-content:center;align-items:center;min-height:105px;margin-bottom:12px}
-.topbar .top-character{width:90px;height:105px;object-fit:contain;image-rendering:pixelated}
+.topbar{position:relative;display:flex;justify-content:center;align-items:center;min-height:113px;margin-bottom:12px}
+.topbar .top-character{width:90px;height:113px;object-fit:contain;image-rendering:pixelated}
 .menu-wrapper{position:absolute;right:0;top:8px;z-index:20}
 .menu-toggle{width:44px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:9px;border:1px solid #527779;background:#193c42;cursor:pointer}
 .menu-toggle span{display:block;width:23px;height:3px;background:#a6e4ce}
@@ -54,7 +54,7 @@ section{min-width:0}
 </style></head>
 <body><main>
 <header class="topbar">
-<img class="top-character" src="character.png" alt="花を持つドット絵キャラクター">
+<img class="top-character" src="character.png?v=20261221b" alt="花を持つドット絵キャラクター">
 <div class="menu-wrapper">
 <button id="menuToggle" class="menu-toggle" type="button" aria-label="メニューを開く" aria-controls="appMenu" aria-expanded="false"><span></span><span></span><span></span></button>
 <nav id="appMenu" class="app-menu" aria-label="アプリのメニュー" hidden>
@@ -161,10 +161,24 @@ return pixel('<path fill="#102c32" d="'+paths[i]+'"/>');
 }
 function getWaterMl(){return Number.isFinite(Number(day.waterMl))?Math.max(0,Number(day.waterMl)):Math.max(0,Number(day.water)||0)*200}
 function renderBottles(ml){
-const b=$('waterBottles');b.replaceChildren();
-for(let i=0;i<8;i++){const fill=Math.max(0,Math.min(250,ml-i*250))/250;const svg=document.createElement("div");svg.className="bottle";svg.setAttribute("aria-label",(i+1)+"本目："+Math.round(fill*250)+"ml");
-svg.innerHTML='<svg viewBox="0 0 28 58" width="30" height="60" aria-hidden="true"><path d="M9 2h10v7H9zM9 9h10v5l5 7v29l-4 5H8l-4-5V21l5-7z" fill="none" stroke="#a6e4ce" stroke-width="2"/><rect x="6" y="'+(51-fill*29)+'" width="16" height="'+(fill*29)+'" fill="#a6e4ce"/></svg>';b.append(svg)}
-if(ml>2000){const tag=document.createElement("small");tag.textContent="＋"+(ml-2000)+"ml";b.append(tag)}
+const box=$('waterBottles');box.replaceChildren();
+for(let i=0;i<4;i++){
+  const filled=Math.max(0,Math.min(500,ml-i*500));
+  const container=document.createElement('div');container.className='bottle';
+  container.setAttribute('aria-label',(i+1)+'本目：'+filled+'ml / 500ml');
+  const fillHeight=(filled/500)*34;
+  const inner=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  inner.setAttribute('viewBox','0 0 34 72');
+  inner.setAttribute('width','39');inner.setAttribute('height','78');
+  inner.setAttribute('role','img');inner.setAttribute('aria-hidden','true');
+  const ns='http://www.w3.org/2000/svg';
+  const shape=(name,attrs)=>{const el=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));inner.append(el)};
+  shape('path',{d:'M11 2h12v9H11z M11 11h12v6l6 9v36l-4 7H9l-4-7V26l6-9z',fill:'none',stroke:'#a6e4ce','stroke-width':2});
+  if(fillHeight>0)shape('rect',{x:7,y:62-fillHeight,width:20,height:fillHeight,fill:'#a6e4ce'});
+  shape('path',{d:'M7 45h20',stroke:'#527779','stroke-width':1});
+  container.append(inner);box.append(container);
+}
+if(ml>2000){const more=document.createElement('small');more.textContent='＋'+(ml-2000)+'ml';box.append(more)}
 }
 function weatherName(code){if(code===0)return"快晴";if(code<=3)return"晴れ・くもり";if(code<=48)return"霧";if(code<=67)return"雨";if(code<=77)return"雪";if(code<=82)return"にわか雨";if(code<=86)return"雪";if(code>=95)return"雷雨";return"くもり"}
 async function loadExternal(forDate){
