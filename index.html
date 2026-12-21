@@ -171,26 +171,33 @@ function offsetDate(s,n){const d=stamp(s);d.setDate(d.getDate()+n);return d.getF
 function safeArray(x){return Array.isArray(x)?x:[]}
 // Carry habit names forward from the closest earlier day; never copy checkmarks.
 // Never overwrite existing daily records.
-function inheritedHabits(d){
- const previous=Object.keys(db.days).filter(k=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k)&&k<d&&Array.isArray(db.days[k]?.habits)).sort().pop();
- const names=previous?db.days[previous].habits.map(h=>h.t):db.templates;
- return [...new Set(names.filter(t=>typeof t==="string"&&t.trim()))].map(t=>({t,d:false}));
+// The first recorded day's habit names are the shared habit baseline.
+// Every recorded date (including dates opened earlier) gains missing baseline names.
+// Existing checkmarks and other records are preserved.
+function baselineHabitNames(source=db){
+ const days=source.days||{},keys=Object.keys(days).filter(k=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k)&&Array.isArray(days[k]?.habits)).sort();
+ const first=keys.find(k=>days[k].habits.length>0);
+ const firstNames=first?days[first].habits.map(x=>x.t):[];
+ const allNames=[...firstNames,...(source.templates||[])];
+ return [...new Set(allNames.filter(t=>typeof t==="string"&&t.trim()))];
 }
-// Reconcile already-created day records, without losing checked or edited items.
-function reconcileDailyHabits(d,record){
- if(record.habitsCustomized)return;
- const earlier=Object.keys(db.days).some(k=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k)&&k<d&&Array.isArray(db.days[k]?.habits));
- if(!earlier)return;
- const inherited=inheritedHabits(d),current=safeArray(record.habits);
- const checked=new Map(current.filter(h=>h&&typeof h.t==="string").map(h=>[h.t,!!h.d]));
- const names=new Set(inherited.map(h=>h.t));
- const originalNames=current.filter(h=>h&&typeof h.t==="string").map(h=>h.t);
- const isStarter=originalNames.length===db.templates.length&&originalNames.every((t,i)=>t===db.templates[i]);
- const isLegacyStarter=originalNames.join("|")==="ストレッチ|Fit Boxing 10分|スペイン語|簿記";
- const extras=(isStarter||isLegacyStarter)?current.filter(h=>h?.d&&!names.has(h.t)):current.filter(h=>h&&typeof h.t==="string"&&!names.has(h.t));
- const next=[...inherited.map(h=>({t:h.t,d:checked.get(h.t)||false})),...extras.map(h=>({t:h.t,d:!!h.d}))];
- if(JSON.stringify(current)!==JSON.stringify(next))record.habits=next;
+function inheritedHabits(d){return baselineHabitNames().map(t=>({t,d:false}));}
+function reconcileAllHabits(source=db){
+ const baseline=baselineHabitNames(source);
+ let modified=false;
+ for(const record of Object.values(source.days||{})){
+  if(!record||typeof record!=="object")continue;
+  const current=safeArray(record.habits);
+  const existing=new Set(current.filter(x=>x&&typeof x.t==="string").map(x=>x.t));
+  const missing=baseline.filter(t=>!existing.has(t));
+  if(missing.length){
+   record.habits=[...current,...missing.map(t=>({t,d:false}))];
+   modified=true;
+  }
+ }
+ return modified;
 }
+function reconcileDailyHabits(d,record){reconcileAllHabits();}
 function openDay(d){$('mealSaved').textContent="";if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(stamp(d).getTime()))return;
 date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
 day=db.days[d]??={events:[],tasks:[],habits:inheritedHabits(d),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
@@ -362,11 +369,13 @@ $('loginBtn').onclick=()=>{$('syncStatus').textContent='ログイン機能を読
 window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT'&&e.target.type==='module')$('syncStatus').textContent='ログイン機能を読み込めません。通信状態を確認して再読み込みしてください';},true);
 window.lifeLogBridge={
  snapshot:()=>({db:JSON.parse(JSON.stringify(db)),extra:JSON.parse(JSON.stringify(extra))}),
- apply:payload=>{if(!payload?.db?.days||!Array.isArray(payload.db.templates)||!payload.extra)throw Error("Invalid sync data");db=JSON.parse(JSON.stringify(payload.db));extra=JSON.parse(JSON.stringify(payload.extra));extra.goals??={weight:""};extra.meals??={};openDay(date)},
+ normalize:payload=>{reconcileAllHabits(payload.db);return payload;},
+ apply:payload=>{if(!payload?.db?.days||!Array.isArray(payload.db.templates)||!payload.extra)throw Error("Invalid sync data");db=JSON.parse(JSON.stringify(payload.db));extra=JSON.parse(JSON.stringify(payload.extra));extra.goals??={weight:""};extra.meals??={};reconcileAllHabits();openDay(date)},
  menu:()=>({login:$('loginBtn'),logout:$('logoutBtn'),status:$('syncStatus')}),
  closeMenu:()=>setMenuOpen(false)
 };
 $('restore').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const o=JSON.parse(await file.text()),next=o.db&&o.format?.startsWith("lifelog-v")?o.db:o,more=o.db&&o.format?.startsWith("lifelog-v")?o.extra:extra;if(!next||next.version!==1||!Array.isArray(next.templates)||typeof next.days!=="object"||!next.days)throw Error("invalid");if(!confirm("今の記録をバックアップで置き換えますか？"))return;db=next;extra=more||{goals:{weight:""},meals:{}};extra.goals??={weight:""};extra.meals??={};openDay(date);persist()}catch{$('notice').textContent="バックアップを読み込めませんでした"}finally{e.target.value=""}};
+reconcileAllHabits();
 openDay(today());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&date===lastDate&&today()!==lastDate)openDay(today());lastDate=today()});
 let lastDate=today();
