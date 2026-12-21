@@ -1,11 +1,12 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const supabase=createClient('https://tlannzitwptndqqunpfs.supabase.co','sb_publishable_xfr5YDgDuEhA-51zVhDaaw_xNlIx3S9',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'lifelog-auth-v1'}});
 const ui=window.lifeLogBridge.menu();
+ui.status.textContent='同期機能を確認中…（診断版2）';
 const bridge=window.lifeLogBridge;
 const META_KEY='lifelog-sync-meta-v1',OWNER_KEY='lifelog-sync-owner-v1';
 function loadMeta(){try{let m=JSON.parse(localStorage.getItem(META_KEY));if(m&&typeof m==='object')return {days:m.days||{},meals:m.meals||{},templates:m.templates||0,goals:m.goals||0};}catch{}return {days:{},meals:{},templates:0,goals:0};}
 let meta=loadMeta(),before=bridge.snapshot(),user=null,initialized=false,starting=false,pending=false,timer=null,incoming=false,sequence=0,needsRun=false;
-function say(s){ui.status.textContent=s;}
+function say(s){ui.status.textContent=s;ui.status.dataset.syncVersion='diagnostics2';}
 function showUser(u){user=u;ui.login.textContent=u?'ログイン済み':'ログイン';ui.logout.hidden=!u;if(!u){initialized=false;say('ログインすると複数端末間でデータの同期ができます');}}
 function saveMeta(){try{localStorage.setItem(META_KEY,JSON.stringify(meta))}catch{}}
 function snapshot(){return bridge.snapshot()}
