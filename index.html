@@ -42,9 +42,28 @@ section{min-width:0}
 .mood-option svg{width:min(100%,52px);height:auto}
 .water-bottles{display:flex;flex-wrap:wrap;align-items:end;gap:7px;padding:8px 0}
 .bottle svg{display:block}
+
+.topbar{position:relative;display:flex;justify-content:center;align-items:center;min-height:105px;margin-bottom:12px}
+.topbar .top-character{width:90px;height:105px;object-fit:contain;image-rendering:pixelated}
+.menu-wrapper{position:absolute;right:0;top:8px;z-index:20}
+.menu-toggle{width:44px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:9px;border:1px solid #527779;background:#193c42;cursor:pointer}
+.menu-toggle span{display:block;width:23px;height:3px;background:#a6e4ce}
+.app-menu{position:absolute;top:49px;right:0;width:176px;background:#193c42;border:1px solid #3b666a;box-shadow:2px 2px #091e22;padding:7px;display:grid;gap:6px}
+.app-menu[hidden]{display:none!important}
+.app-menu button{width:100%;padding:12px 9px;text-align:left;background:#102c32;border:1px solid #527779}
 </style></head>
 <body><main>
-<header><small>PERSONAL CONTROL CENTER</small><img src="character.png" alt="花を持つドット絵キャラクター"></header>
+<header class="topbar">
+<img class="top-character" src="character.png" alt="花を持つドット絵キャラクター">
+<div class="menu-wrapper">
+<button id="menuToggle" class="menu-toggle" type="button" aria-label="メニューを開く" aria-controls="appMenu" aria-expanded="false"><span></span><span></span><span></span></button>
+<nav id="appMenu" class="app-menu" aria-label="アプリのメニュー" hidden>
+<button type="button" id="backup">バックアップ</button>
+<button type="button" id="restoreBtn">復元</button>
+</nav>
+</div>
+<input id="restore" type="file" accept="application/json" hidden>
+</header>
 <div class="grid">
 <section class="panel" data-panel="date"><div class="panel-head"><strong>日付</strong></div><div class="panel-body">
 <div class="row toolbar"><button type="button" id="prevDate" aria-label="前の日">◀</button><span id="dayTitle"></span><button type="button" id="nextDate" aria-label="次の日">▶</button><button type="button" id="todayBtn">今日</button></div>
@@ -73,7 +92,7 @@ section{min-width:0}
 </div></section>
 <section class="panel" data-panel="memo"><button class="panel-head" type="button" aria-expanded="true"><strong>メモ</strong><span class="chevron">▼</span></button><div class="panel-body"><textarea id="memo" placeholder="思いついたこと、今日の記録…" aria-label="メモ"></textarea></div></section>
 </div>
-<footer><button type="button" id="backup">バックアップ</button><button type="button" id="restoreBtn">復元</button><input id="restore" type="file" accept="application/json" hidden></footer><div id="notice" role="status"></div>
+<div id="notice" role="status"></div>
 </main>
 <script>
 "use strict";
@@ -169,8 +188,16 @@ $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightG
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
 $('addMeal').onclick=addMeal;['mealP','mealF','mealC'].forEach(id=>$(id).addEventListener('input',updateKcalPreview));updateKcalPreview();
-$('backup').onclick=()=>{const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
-$('restoreBtn').onclick=()=>$('restore').click();
+
+function setMenuOpen(open){
+const menu=$('appMenu'),button=$('menuToggle');
+menu.hidden=!open;button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',open?'メニューを閉じる':'メニューを開く');
+}
+$('menuToggle').onclick=()=>setMenuOpen($('appMenu').hidden);
+document.addEventListener('pointerdown',event=>{if(!$('appMenu').hidden&&!event.target.closest('.menu-wrapper'))setMenuOpen(false)});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('appMenu').hidden){setMenuOpen(false);$('menuToggle').focus()}});
+$('backup').onclick=()=>{setMenuOpen(false);const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('restoreBtn').onclick=()=>{setMenuOpen(false);$('restore').click()};
 $('restore').onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const o=JSON.parse(await file.text()),next=o.db&&o.format?.startsWith("lifelog-v")?o.db:o,more=o.db&&o.format?.startsWith("lifelog-v")?o.extra:extra;if(!next||next.version!==1||!Array.isArray(next.templates)||typeof next.days!=="object"||!next.days)throw Error("invalid");if(!confirm("今の記録をバックアップで置き換えますか？"))return;db=next;extra=more||{goals:{weight:""},meals:{}};extra.goals??={weight:""};extra.meals??={};openDay(date);persist()}catch{$('notice').textContent="バックアップを読み込めませんでした"}finally{e.target.value=""}};
 openDay(today());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&date===lastDate&&today()!==lastDate)openDay(today());lastDate=today()});
