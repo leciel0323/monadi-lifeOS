@@ -16,7 +16,7 @@ function changed(){
  const now=Date.now();
  for(const day of new Set([...Object.keys(before.db.days||{}),...Object.keys(after.db.days||{})]))if(asJSON(before.db.days?.[day])!==asJSON(after.db.days?.[day]))meta.days[day]=now;
  for(const day of new Set([...Object.keys(before.extra.meals||{}),...Object.keys(after.extra.meals||{})]))if(asJSON(before.extra.meals?.[day])!==asJSON(after.extra.meals?.[day]))meta.meals[day]=now;
- if(asJSON(before.db.templates)!==asJSON(after.db.templates))meta.templates=now;
+ if(asJSON(before.db.templates)!==asJSON(after.db.templates)||asJSON(before.db.habitSchedule)!==asJSON(after.db.habitSchedule))meta.templates=now;
  if(asJSON(before.extra.goals)!==asJSON(after.extra.goals))meta.goals=now;
  before=after;sequence++;saveMeta();if(user&&initialized)queue();
 }
@@ -36,7 +36,13 @@ function combine(local,cloud,remoteMeta,localPreferred){
  if(a===b&&a===0&&left&&right){const lm=meaningful({db:{days:{[key]:left}},extra:{meals:{},goals:{}}}),rm=meaningful({db:{days:{[key]:right}},extra:{meals:{},goals:{}}});if(!lm&&rm)preferred=false;if(lm&&!rm)preferred=true}
  output.db.days[key]=select(left,right,a,b,preferred);mergedMeta.days[key]=Math.max(a,b);
  }
- output.db.templates=[...new Set([...(local.db.templates||[]),...(cloud.db.templates||[])])];
+ const config=select(
+ {templates:local.db.templates||[],habitSchedule:local.db.habitSchedule},
+ {templates:cloud.db.templates||[],habitSchedule:cloud.db.habitSchedule},
+ meta.templates||0,cm.templates||0,localPreferred
+ );
+ output.db.templates=config.templates;
+ output.db.habitSchedule=config.habitSchedule;
  output.extra.meals={};
  for(const key of new Set([...Object.keys(local.extra.meals||{}),...Object.keys(cloud.extra.meals||{})])){
  const a=meta.meals[key]||0,b=cm.meals?.[key]||0;
