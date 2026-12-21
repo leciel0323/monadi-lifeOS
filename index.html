@@ -130,7 +130,7 @@ section{min-width:0}
 <div id="foodResults" class="food-results" role="group" aria-label="検索した食品の候補"></div><div id="mealSaved" class="mini" role="status"></div>
 <label>食べた量 (g)<input id="mealGrams" type="number" min="1" max="10000" step="1" inputmode="decimal" value="100"></label>
 <div><span class="mini">推定カロリー</span><output id="mealKcalPreview" class="kcal-preview">食品を選択すると計算します</output></div>
-<small>Open Food Factsの登録情報から食品を探します。食品の種類・商品・量によって実際の値と異なるため、候補を確認して選択してください。未登録の食品はカロリー未取得で記録できます。</small>
+<small>日本食品標準成分表2020年版（八訂）の食品データから検索します。食品の種類・調理方法・量によって実際の値と異なります。未登録の食品はカロリー未取得で記録できます。</small>
 <button type="button" id="addMeal" class="action full-add">食事を追加</button></div>
 </div></section>
 <section class="panel" data-panel="memo"><button class="panel-head" type="button" aria-expanded="true"><strong>メモ</strong><span class="chevron">▼</span></button><div class="panel-body"><textarea id="memo" placeholder="思いついたこと、今日の記録…" aria-label="メモ"></textarea></div></section>
@@ -219,23 +219,52 @@ $('mealKcalPreview').textContent=kcal===null?"食品を選択すると計算し�
 function clearFoodSelection(){
 selectedFood=null;$('foodResults').replaceChildren();$('foodSearchStatus').textContent="食品名を入力して検索";updateKcalPreview();
 }
+
+let foodCatalogPromise;
+function getFoodCatalog(){
+ if(!foodCatalogPromise)foodCatalogPromise=fetch('./food-db-jp.json').then(r=>{if(!r.ok)throw Error('food database unavailable');return r.json()}).then(rows=>{
+ if(!Array.isArray(rows)||rows.length<2000)throw Error('invalid food database');return rows
+ }).catch(e=>{foodCatalogPromise=null;throw e});
+ return foodCatalogPromise;
+}
+const foodAliases={'ご飯':'めし','ごはん':'めし','白米':'めし','お米':'こめ','たまご':'鶏卵','玉子':'鶏卵','卵':'鶏卵','ゆで卵':'鶏卵 全卵 ゆで','パスタ':'スパゲッティ','豆腐':'とうふ','食パン':'食パン','鶏肉':'にわとり','鶏むね':'にわとり むね','豚肉':'ぶた','牛肉':'うし'};
+function normalizeFood(value){
+ return String(value??'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-96)).replace(/[\s\[\]<>（）()･・、。\-]/g,'');
+}
 async function searchFood(){
-const query=$('mealName').value.trim();if(!query){$('mealName').focus();return}
-const id=++foodSearchSeq;selectedFood=null;updateKcalPreview();
-$('foodSearch').disabled=true;$('foodSearchStatus').textContent="検索中…";$('foodResults').replaceChildren();
-try{
-const uri="https://world.openfoodfacts.org/cgi/search.pl?search_terms="+encodeURIComponent(query)+"&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,product_name_ja,brands,nutriments,quantity";
-const response=await fetch(uri,{headers:{Accept:"application/json"}});
-if(!response.ok)throw new Error("network");
-const json=await response.json();if(id!==foodSearchSeq)return;if(!Array.isArray(json.products))throw Error("Invalid food data");
-const foods=safeArray(json.products).map(p=>({...p,kcal100:foodKcalPer100(p)})).filter(p=>p.kcal100!==null&&String(p.product_name_ja||p.product_name||"").trim());
-const match=foods.filter(p=>{const name=String(p.product_name_ja||p.product_name||"");return name.toLocaleLowerCase().includes(query.toLocaleLowerCase())});
-const candidates=(match.length?match:foods).slice(0,8);
-$('foodSearchStatus').textContent=candidates.length?candidates.length+"件の候補（100gあたり）":"一致する栄養情報が見つかりません";
-const holder=$('foodResults');
-candidates.forEach(p=>{const name=String(p.product_name_ja||p.product_name);const button=document.createElement("button");button.type="button";button.className="food-choice";button.textContent=name+(p.brands?" / "+p.brands:"")+" — "+Math.round(p.kcal100)+"kcal / 100g";button.onclick=()=>{selectedFood={name,code:p.code||null,kcal100:p.kcal100,source:"Open Food Facts"};$('mealName').value=name;holder.querySelectorAll('.food-choice').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));$('foodSearchStatus').textContent="食品を選択しました";updateKcalPreview()};button.setAttribute("aria-pressed","false");holder.append(button)});
-}catch(e){if(id===foodSearchSeq)$('foodSearchStatus').textContent="食品の検索に失敗しました。通信を確認するか、カロリー未取得として登録できます"}
-finally{if(id===foodSearchSeq)$('foodSearch').disabled=false}
+ const rawQuery=$('mealName').value.trim();if(!rawQuery){$('mealName').focus();return}
+ const seq=++foodSearchSeq;selectedFood=null;updateKcalPreview();
+ $('foodSearch').disabled=true;$('foodSearchStatus').textContent="日本の食品成分表を検索中…";$('foodResults').replaceChildren();
+ try{
+  const rows=await getFoodCatalog();if(seq!==foodSearchSeq)return;
+  const expanded=foodAliases[rawQuery]||rawQuery;
+  const keyword=normalizeFood(expanded);
+  const original=normalizeFood(rawQuery);
+  const candidates=rows.map(row=>{
+    const normalized=normalizeFood(row[1]);
+    const match=normalized.includes(keyword)||normalized.includes(original);
+    if(!match)return null;
+    let score=normalized===keyword?0:normalized.startsWith(keyword)?1:normalized.includes(keyword)?2:3;
+    if(normalized.includes('ゆで')&&/ゆで|茹で/.test(rawQuery))score-=0.5;
+    return {row,score};
+  }).filter(Boolean).sort((a,b)=>a.score-b.score||a.row[1].length-b.row[1].length).slice(0,12);
+  $('foodSearchStatus').textContent=candidates.length?candidates.length+"件表示（100gあたり）":"該当する食品が見つかりません。ほかの名前でも検索できます";
+  const holder=$('foodResults');
+  candidates.forEach(({row})=>{
+   const [code,name,kcal100]=row;
+   const button=document.createElement("button");button.type="button";button.className="food-choice";
+   button.textContent=name+" — "+Math.round(kcal100)+"kcal / 100g";
+   button.onclick=()=>{
+    selectedFood={name,code:String(code),kcal100,source:"日本食品標準成分表2020年版（八訂）"};
+    $('mealName').value=name;
+    holder.querySelectorAll('.food-choice').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    $('foodSearchStatus').textContent="食品を選択しました";
+    updateKcalPreview();
+   };
+   button.setAttribute("aria-pressed","false");holder.append(button);
+  });
+ }catch(e){if(seq===foodSearchSeq)$('foodSearchStatus').textContent="食品データを読み込めませんでした。オンラインで再試行してください"}
+ finally{if(seq===foodSearchSeq)$('foodSearch').disabled=false}
 }
 function addMeal(){
 const name=$('mealName').value.trim();if(!name){$('mealName').focus();return}
