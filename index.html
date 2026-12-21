@@ -94,14 +94,14 @@ section{min-width:0}
 .meal-input-row{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px;align-items:end}
 .meal-input-row label{min-width:0;margin:8px 0}
 .meal-input-row input{width:100%;min-width:0}
-</style></head>
+.sync-status{color:#a1c4c5;font-size:12px;line-height:1.6;padding:4px 8px;overflow-wrap:anywhere}.app-menu #logoutBtn[hidden]{display:none}</style></head>
 <body><main>
 <header class="topbar">
 <img class="top-character" src="character-face.png?v=20261221c" alt="花を持つドット絵キャラクター">
 <div class="menu-wrapper">
 <button id="menuToggle" class="menu-toggle" type="button" aria-label="メニューを開く" aria-controls="appMenu" aria-expanded="false"><span></span><span></span><span></span></button>
 <nav id="appMenu" class="app-menu" aria-label="アプリのメニュー" hidden>
-<button type="button" id="backup">バックアップ</button>
+<button type="button" id="loginBtn">ログイン</button><div id="syncStatus" role="status" class="sync-status">ログインすると自動同期できます</div><button type="button" id="logoutBtn" hidden>ログアウト</button><button type="button" id="backup">バックアップ</button>
 <button type="button" id="restoreBtn">復元</button>
 </nav>
 </div>
@@ -164,7 +164,7 @@ if(db.templates.length===legacyStarter.length&&db.templates.every((t,i)=>t===leg
 }
 
 let date=today(),day,requestId=0,activeMeal="朝食",selectedFood=null,foodSearchSeq=0;
-function persist(){try{localStorage.setItem(DATA_KEY,JSON.stringify(db));localStorage.setItem(EXTRA_KEY,JSON.stringify(extra));$('notice').textContent="端末に保存済み"}catch{$('notice').textContent="保存できませんでした。バックアップしてください"}}
+function persist(){try{localStorage.setItem(DATA_KEY,JSON.stringify(db));localStorage.setItem(EXTRA_KEY,JSON.stringify(extra));$('notice').textContent="端末に保存済み";window.lifeLogSync?.changed()}catch{$('notice').textContent="保存できませんでした。バックアップしてください"}}
 function escapeText(t){return String(t??"")}
 function stamp(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
 function offsetDate(s,n){const d=stamp(s);d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -321,7 +321,15 @@ await Promise.allSettled([w,h]);
 }
 document.querySelectorAll(".panel").forEach(panel=>{const name=panel.dataset.panel,btn=panel.querySelector(".panel-head");if(name==="date"){panel.classList.remove("collapsed");collapsed.date=false;return}if(collapsed[name])panel.classList.add("collapsed");const sync=()=>{const show=!panel.classList.contains("collapsed");btn.setAttribute("aria-expanded",String(show));panel.querySelector(".chevron").textContent=show?"▼":"▶"};sync();btn.onclick=()=>{panel.classList.toggle("collapsed");collapsed[name]=panel.classList.contains("collapsed");localStorage.setItem(UI_KEY,JSON.stringify(collapsed));sync()}});
 $('dayTitle').onclick=()=>{const picker=$('date');try{if(typeof picker.showPicker==="function"){picker.showPicker();return}}catch(e){}picker.focus();picker.click()};
-$('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>openDay(today());$('date').onchange=e=>openDay(e.target.value);
+$('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=>openDay(offsetDate(date,1));$('todayBtn').onclick=()=>
+window.lifeLogBridge={
+ snapshot:()=>({db:JSON.parse(JSON.stringify(db)),extra:JSON.parse(JSON.stringify(extra))}),
+ apply:payload=>{if(!payload?.db?.days||!Array.isArray(payload.db.templates)||!payload.extra)throw Error("Invalid sync data");db=JSON.parse(JSON.stringify(payload.db));extra=JSON.parse(JSON.stringify(payload.extra));extra.goals??={weight:""};extra.meals??={};openDay(date)},
+ menu:()=>({login:$('loginBtn'),logout:$('logoutBtn'),status:$('syncStatus')}),
+ closeMenu:()=>setMenuOpen(false)
+};
+
+openDay(today());$('date').onchange=e=>openDay(e.target.value);
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!db.templates.includes(t))db.templates.push(t);if(!day.habits.some(x=>x.t===t))day.habits.push({t,d:false});$('habitText').value="";render();persist()};
@@ -341,4 +349,4 @@ openDay(today());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&date===lastDate&&today()!==lastDate)openDay(today());lastDate=today()});
 let lastDate=today();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-</script></body></html>
+</script><script type="module" src="./sync.js"></script></body></html>
