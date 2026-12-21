@@ -66,6 +66,7 @@ async function sync(first=false){
     final=combine(local,cloud,cloud.meta,localPreferred);
   }
   if(sequence!==startedVersion){queue(600);return}
+  final.output=bridge.normalize(final.output);
   const {error:writeError}=await supabase.from('life_log_data').upsert({user_id:currentUser,payload:{format:'lifelog-sync-v1',...final.output,meta:final.mergedMeta},updated_at:new Date().toISOString()},{onConflict:'user_id'});
   if(writeError)throw writeError;
   if(!user||user.id!==currentUser)return;
