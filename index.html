@@ -152,17 +152,9 @@ if(!db||typeof db!=="object"||!db.days||!Array.isArray(db.templates))db=defaults
 if(!extra||typeof extra!=="object")extra={goals:{weight:""},meals:{}};
 extra.goals??={weight:""};extra.meals??={};
 if(!collapsed||typeof collapsed!=="object")collapsed={};
-// Replace only untouched legacy starter habits; retain custom habits and past records.
-const legacyStarter=["ストレッチ","Fit Boxing 10分","スペイン語","簿記"];
-if(db.templates.length===legacyStarter.length&&db.templates.every((t,i)=>t===legacyStarter[i])){
-  db.templates=["デュオリンゴ","簿記の勉強"];
-  const todayKey=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
-  const current=db.days[todayKey];
-  if(current&&Array.isArray(current.habits)&&current.habits.length===legacyStarter.length&&current.habits.every((h,i)=>h.t===legacyStarter[i]&&!h.d)){
-    current.habits=db.templates.map(t=>({t,d:false}));
-  }
-}
-
+// Keep the original local data once before repairing the legacy habit configuration.
+const HABIT_RECOVERY_KEY="lifelog-habit-recovery-v1";
+try{const raw=localStorage.getItem(DATA_KEY);if(raw&&!localStorage.getItem(HABIT_RECOVERY_KEY))localStorage.setItem(HABIT_RECOVERY_KEY,raw)}catch{}
 let date=today(),day,requestId=0,activeMeal="朝食",selectedFood=null,foodSearchSeq=0;
 function persist(){try{localStorage.setItem(DATA_KEY,JSON.stringify(db));localStorage.setItem(EXTRA_KEY,JSON.stringify(extra));$('notice').textContent="端末に保存済み";window.lifeLogSync?.changed()}catch{$('notice').textContent="保存できませんでした。バックアップしてください"}}
 function escapeText(t){return String(t??"")}
@@ -172,33 +164,42 @@ function safeArray(x){return Array.isArray(x)?x:[]}
 // Habit names are a dated shared configuration; checkmarks remain per-day.
 // Changing names on a selected date updates that date and every subsequent date.
 function ensureHabitSchedule(source=db){
- if(Array.isArray(source.habitSchedule)&&source.habitSchedule.length)return source.habitSchedule;
- const first=Object.keys(source.days||{}).filter(k=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k)&&Array.isArray(source.days[k]?.habits)&&source.days[k].habits.length).sort()[0];
- const names=first?source.days[first].habits.map(h=>h?.t):(source.templates||[]);
- source.habitSchedule=[{from:first||today(),names:[...new Set(names.filter(t=>typeof t==="string"&&t.trim()))]}];
- return source.habitSchedule;
+ const clean=names=>[...new Set(safeArray(names).filter(t=>typeof t==="string"&&t.trim()))];
+ const dates=Object.keys(source.days||{}).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+ const schedule=safeArray(source.habitSchedule).filter(c=>c&&/^\d{4}-\d{2}-\d{2}$/.test(c.from)&&Array.isArray(c.names)).map(c=>({from:c.from,names:clean(c.names)})).sort((a,b)=>a.from.localeCompare(b.from));
+ const templates=clean(source.templates);
+ if(!schedule.length){
+  // The legacy template list records additions AND deletions; daily snapshots do not.
+  schedule.push({from:dates[0]||today(),names:templates});
+ }else if(schedule.length===1&&Array.isArray(source.templates)&&JSON.stringify(schedule[0].names)!==JSON.stringify(templates)){
+  // Repair the old single-entry migration that used the earliest (possibly obsolete) daily list.
+  schedule[0].names=templates;
+ }
+ source.habitSchedule=schedule;
+ source.templates=schedule[schedule.length-1].names.slice();
+ return schedule;
 }
 function habitNamesOn(d,source=db){
  const schedule=ensureHabitSchedule(source);
  let current=schedule[0]?.names||[];
  for(const change of schedule){if(change.from<=d)current=change.names;else break}
- return [...new Set(current.filter(t=>typeof t==="string"&&t.trim()))];
+ return current.slice();
 }
 function inheritedHabits(d){return habitNamesOn(d).map(t=>({t,d:false}));}
 function reconcileAllHabits(source=db){
  ensureHabitSchedule(source);
  let changed=false;
  for(const [d,record] of Object.entries(source.days||{})){
-  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)||!record||typeof record!=="object")continue;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!record||typeof record!=="object")continue;
   const names=habitNamesOn(d,source),current=safeArray(record.habits);
-  const stored=new Map(current.filter(h=>h&&typeof h.t==="string").map(h=>[h.t,h]));
-  const next=names.map(t=>stored.has(t)?stored.get(t):{t,d:false});
-  const retired=current.filter(h=>h&&typeof h.t==="string"&&!names.includes(h.t)&&h.d);
-  if(retired.length){
-   const archive=safeArray(record.archivedHabits);
-   const seen=new Set(archive.map(h=>h.t));
-   record.archivedHabits=[...archive,...retired.filter(h=>!seen.has(h.t))];
-  }
+  const valid=h=>h&&typeof h.t==="string";
+  const archive=new Map(safeArray(record.archivedHabits).filter(valid).map(h=>[h.t,h]));
+  const stored=new Map(current.filter(valid).map(h=>[h.t,h]));
+  const next=names.map(t=>stored.get(t)||archive.get(t)||{t,d:false});
+  for(const h of current.filter(valid))if(!names.includes(h.t))archive.set(h.t,h);
+  for(const t of names)archive.delete(t);
+  const archived=[...archive.values()];
+  if(archived.length||Array.isArray(record.archivedHabits))record.archivedHabits=archived;
   if(JSON.stringify(current)!==JSON.stringify(next)){record.habits=next;changed=true}
  }
  return changed;
@@ -379,7 +380,7 @@ menu.hidden=!open;button.setAttribute('aria-expanded',String(open));button.setAt
 $('menuToggle').onclick=()=>setMenuOpen($('appMenu').hidden);
 document.addEventListener('pointerdown',event=>{if(!$('appMenu').hidden&&!event.target.closest('.menu-wrapper'))setMenuOpen(false)});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('appMenu').hidden){setMenuOpen(false);$('menuToggle').focus()}});
-$('backup').onclick=()=>{setMenuOpen(false);const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('backup').onclick=()=>{setMenuOpen(false);const blob=new Blob([JSON.stringify({format:"lifelog-v3",exportedAt:new Date().toISOString(),includes:"all dates and history",db,extra,ui:collapsed,recoveryBeforeHabitFix:load(HABIT_RECOVERY_KEY,null)},null,2)],{type:"application/json"});const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="life-log-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('restoreBtn').onclick=()=>{setMenuOpen(false);$('restore').click()};
 $('loginBtn').onclick=()=>{$('syncStatus').textContent='ログイン機能を読み込み中です。通信状態を確認して再読み込みしてください';};
 window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT'&&e.target.type==='module')$('syncStatus').textContent='ログイン機能を読み込めません。通信状態を確認して再読み込みしてください';},true);
@@ -396,4 +397,4 @@ openDay(today());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&date===lastDate&&today()!==lastDate)openDay(today());lastDate=today()});
 let lastDate=today();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-</script><script type="module" src="./sync.js?v=20261221-habit-schedule"></script></body></html>
+</script><script type="module" src="./sync.js?v=20261222-habit-recovery"></script></body></html>
