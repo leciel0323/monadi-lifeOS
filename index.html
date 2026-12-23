@@ -84,26 +84,47 @@ section{min-width:0}
 .meal-input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:end}
 .meal-input-row label{min-width:0;margin:8px 0}
 .meal-input-row input{width:100%;min-width:0}
-.sync-status{color:#a1c4c5;font-size:12px;line-height:1.6;padding:4px 8px;overflow-wrap:anywhere}.app-menu #logoutBtn[hidden]{display:none}</style></head>
+.sync-status{color:#a1c4c5;font-size:12px;line-height:1.6;padding:4px 8px;overflow-wrap:anywhere}.app-menu #logoutBtn[hidden]{display:none}
+#homePage[hidden],#statsPage[hidden]{display:none!important}
+.stats-page{display:grid;gap:12px;margin-top:10px}
+.stats-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stats-title h2{font:20px "DotGothic16",monospace;margin:0;color:#a6e4ce}
+.stats-period{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.stats-period button{padding:10px 4px}
+.stats-period button[aria-pressed="true"]{border:2px solid #a6e4ce;background:#3b666a}
+.stats-card{display:grid;gap:9px;padding:12px;min-width:0}
+.stats-card h3{font:17px "DotGothic16",monospace;color:#a6e4ce;margin:0}
+.stats-value{font-size:23px;color:#a6e4ce;overflow-wrap:anywhere}
+.stats-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats-pair>div{border:1px solid #527779;padding:8px;min-width:0}
+.stats-bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.stats-bar-row progress{grid-column:1/-1;height:10px;margin:0 0 4px}
+.stats-bar-row span{overflow-wrap:anywhere}
+.stats-chart{width:100%;height:auto;display:block}
+.stats-chart text{fill:#a1c4c5;font-family:"DotGothic16",monospace;font-size:10px}
+.stats-note{font-size:12px;line-height:1.6;color:#a1c4c5}
+</style></head>
 <body><main>
 <header class="topbar">
 <img class="top-character" src="character-face.png?v=20261221c" alt="花を持つドット絵キャラクター">
 <div class="menu-wrapper">
 <button id="menuToggle" class="menu-toggle" type="button" aria-label="メニューを開く" aria-controls="appMenu" aria-expanded="false"><span></span><span></span><span></span></button>
 <nav id="appMenu" class="app-menu" aria-label="アプリのメニュー" hidden>
+<button type="button" id="statsBtn">生活の振り返り・統計</button>
 <button type="button" id="loginBtn">ログイン</button><div id="syncStatus" role="status" class="sync-status">ログインすると複数端末間でデータの同期ができます</div><button type="button" id="logoutBtn" hidden>ログアウト</button><button type="button" id="backup">バックアップ</button>
 <button type="button" id="restoreBtn">復元</button>
 </nav>
 </div>
 <input id="restore" type="file" accept="application/json" hidden>
 </header>
-<div class="grid">
+<div class="grid" id="homePage">
 <section class="panel date-panel" data-panel="date"><div class="panel-body">
 <div class="row toolbar date-toolbar"><button class="date-arrow" type="button" id="prevDate" aria-label="前の日">◀</button><div class="date-picker-wrap"><button class="date-title-button" type="button" id="dayTitle" aria-label="日付を選択してカレンダーを開く"></button><input id="date" class="date-native-input" type="date" aria-label="カレンダーから日付を選択"></div><button class="date-arrow" type="button" id="nextDate" aria-label="次の日">▶</button><button type="button" id="todayBtn">今日</button></div>
 <div class="day-summary"><div><small>習慣の達成度</small><div id="dayAchievement" class="summary-big">0 / 0（0%）</div><progress id="dayProgress" max="100" value="0" aria-label="習慣の達成度"></progress></div><div><small>今日の気分</small><div id="dayMood" class="summary-mood">未記録</div></div></div>
 <div id="weather" aria-live="polite">天気：取得中…</div>
 <div id="history" aria-live="polite">今日はなんの日？ を取得しています…</div>
 </div></section>
+<section class="panel" data-panel="dailyTasks"><button class="panel-head" type="button" aria-expanded="true"><strong>今日は何する？</strong><span class="mini" id="taskCount"></span><span class="chevron">▼</span></button><div class="panel-body"><div id="dailyTasks"></div><div class="add"><input id="dailyTaskText" placeholder="今日やりたいこと" aria-label="その日にやりたいこと" autocomplete="off"><button id="addDailyTask" type="button">追加</button></div></div></section>
 <section class="panel" data-panel="weight"><button class="panel-head" type="button" aria-expanded="true"><strong>体重と目標</strong><span class="chevron">▼</span></button><div class="panel-body stack">
 <div class="weight-readout"><div class="mini">現在の体重</div><div><span id="weightCurrent" class="big">--</span> <span>kg</span></div><div id="weightRemaining" class="weight-remaining">目標体重を登録してください</div></div><label>今日の体重 (kg)<input id="weight" type="number" min="0" step="0.1" inputmode="decimal" placeholder="例：70.5"></label>
 <label>目標体重 (kg)<input id="weightGoal" type="number" min="0" step="0.1" inputmode="decimal" placeholder="目標を入力"></label>
@@ -124,6 +145,17 @@ section{min-width:0}
 <button type="button" id="addMeal" class="action full-add">食事を追加</button></div>
 </div></section>
 <section class="panel" data-panel="memo"><button class="panel-head" type="button" aria-expanded="true"><strong>メモ</strong><span class="chevron">▼</span></button><div class="panel-body"><textarea id="memo" placeholder="思いついたこと、今日の記録…" aria-label="メモ"></textarea></div></section>
+</div>
+<div id="statsPage" class="stats-page" hidden>
+<div class="stats-title"><h2 id="statsHeading" tabindex="-1">生活の振り返り</h2><button type="button" id="statsBack">◀ ホーム</button></div>
+<div class="stats-period" role="group" aria-label="集計期間"><button type="button" data-stats-days="7" aria-pressed="true">7日間</button><button type="button" data-stats-days="30" aria-pressed="false">30日間</button><button type="button" data-stats-days="90" aria-pressed="false">90日間</button></div>
+<div id="statsRange" class="stats-note"></div>
+<section class="stats-card"><h3>体重の変化</h3><div class="stats-pair"><div><small>期間内の最新体重</small><div class="stats-value" id="statsWeight">--</div></div><div><small>期間内の変化</small><div class="stats-value" id="statsWeightDiff">--</div></div></div><div id="statsWeightChart"></div><div class="stats-note" id="statsWeightNote"></div></section>
+<section class="stats-card"><h3>習慣の達成度</h3><div class="stats-value" id="statsHabitTotal">--</div><progress id="statsHabitProgress" max="100" value="0" aria-label="期間内の習慣達成度"></progress><div id="statsHabitList" class="stack"></div><div class="stats-note">開いた日の設定項目を集計します。チェックなしは未達成、開いていない日は集計外です。</div></section>
+<section class="stats-card"><h3>気分の記録</h3><div id="statsMoodList" class="stack"></div><div id="statsMoodNote" class="stats-note"></div></section>
+<section class="stats-card"><h3>水分の記録</h3><div class="stats-pair"><div><small>記録日の平均</small><div class="stats-value" id="statsWater">--</div></div><div><small>2,000ml以上の日</small><div class="stats-value" id="statsWaterGoal">--</div></div></div><div class="stats-note" id="statsWaterNote"></div></section>
+<section class="stats-card"><h3>食事の記録</h3><div class="stats-value" id="statsMeals">--</div><div id="statsMealList" class="stack"></div><div id="statsMealNote" class="stats-note"></div></section>
+<section class="stats-card"><h3>やりたいことの達成</h3><div class="stats-value" id="statsTasks">--</div><progress id="statsTaskProgress" max="100" value="0" aria-label="やりたいことの達成度"></progress></section>
 </div>
 <div id="notice" role="status"></div>
 </main>
@@ -203,7 +235,7 @@ function updateHabitNames(names,effectiveDate=date){
  render();persist();
 }
 function openDay(d){$('mealSaved').textContent="";if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(stamp(d).getTime()))return;
-date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
+if(date!==d)$('dailyTaskText').value='';date=d;$('date').value=d;const now=stamp(d);$('dayTitle').textContent=(now.getMonth()+1)+"月"+now.getDate()+"日（"+"日月火水木金土"[now.getDay()]+"）";
 day=db.days[d]??={events:[],tasks:[],habits:inheritedHabits(d),fun:[],expenses:[],sleep:"",weight:"",water:0,mood:"",memo:""};
 day.habits=safeArray(day.habits);reconcileAllHabits();day.expenses=safeArray(day.expenses);
 $('weight').value=day.weight??"";$('weightGoal').value=extra.goals.weight??"";$('memo').value=day.memo??"";
@@ -214,6 +246,7 @@ for(let i=0;i<10000;i++){const match=safeArray(db.days[current]?.habits).find(h=
 return n;
 }
 function render(){
+renderDailyTasks();
 const host=$('habits');host.replaceChildren();let done=0;
 day.habits.forEach((item,i)=>{if(item.d)done++;const wrap=document.createElement("div");wrap.className="line";const check=document.createElement("input");check.type="checkbox";check.checked=!!item.d;check.setAttribute("aria-label",escapeText(item.t));check.onchange=()=>{item.d=check.checked;render();persist()};const name=document.createElement("span");name.className="habit-info";const title=document.createElement("span");title.textContent=escapeText(item.t);if(item.d)title.className="done";name.append(title);
 const streak=streakFor(item.t,date,!!item.d);const badge=document.createElement("small");badge.className="streak-text";badge.textContent=streak>0?(item.d?streak+"日連続": "前日まで"+streak+"日連続"):"今日からスタート";const progress=document.createElement("span");progress.className="habit-progress";progress.setAttribute("aria-label","7マス中"+Math.min(streak,7)+"マス達成");for(let j=0;j<7;j++){const sq=document.createElement("span");sq.className="habit-square"+(j<Math.min(streak,7)?" filled":"");progress.append(sq)}const meta=document.createElement("span");meta.className="habit-meta";meta.append(badge,progress);name.append(meta);const del=document.createElement("button");del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",escapeText(item.t)+"を削除");del.onclick=()=>{if(!confirm("この習慣を削除しますか？"))return;updateHabitNames(habitNamesOn(date).filter(t=>t!==item.t))};wrap.append(check,name,del);host.append(wrap)});
@@ -225,6 +258,7 @@ const ml=getWaterMl();$('water').textContent=ml+"ml";renderBottles(ml);
 const w=Number(day.weight),g=Number(extra.goals.weight);
 $('weightCurrent').textContent=day.weight!==""&&w>0?w.toFixed(1):"--";$('weightRemaining').textContent=(day.weight!==""&&extra.goals.weight!==""&&w>0&&g>0)?(w>g?"目標まであと "+(w-g).toFixed(1)+"kg":w===g?"目標達成":"目標より "+(g-w).toFixed(1)+"kg 下回っています"):"体重と目標を入力してください";
 renderMeals();
+if(!$("statsPage").hidden)renderStats();
 }
 
 function renderMeals(){
@@ -304,6 +338,116 @@ $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();p
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!habitNamesOn(date).includes(t))updateHabitNames([...habitNamesOn(date),t]);$('habitText').value="";};
 $('addMeal').onclick=addMeal;$('mealName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addMeal()}});
 
+function normalizeDailyTasks(items){
+ return safeArray(items).filter(x=>typeof x==="string"||x&&typeof (x.t??x.text??x.name)==="string").map(x=>typeof x==="string"?{t:x,d:false}:{...x,t:x.t??x.text??x.name,d:!!(x.d??x.done??x.completed)}).filter(x=>x.t.trim());
+}
+function renderDailyTasks(){
+ const host=$("dailyTasks");host.replaceChildren();
+ const tasks=day.tasks=normalizeDailyTasks(day.tasks);
+ $("taskCount").textContent=tasks.filter(t=>t.d).length+"/"+tasks.length+" 完了";
+ if(!tasks.length){const empty=document.createElement("small");empty.textContent="まだ登録されていません";host.append(empty)}
+ tasks.forEach((task,i)=>{
+  const row=document.createElement("div");row.className="line";
+  const check=document.createElement("input");check.type="checkbox";check.checked=task.d;check.setAttribute("aria-label",task.t);
+  const label=document.createElement("span");label.textContent=task.t;label.classList.toggle("done",task.d);
+  const del=document.createElement("button");del.type="button";del.className="delete-btn";del.textContent="×";del.setAttribute("aria-label",task.t+"を削除");
+  check.onchange=()=>{task.d=check.checked;render();persist()};
+  del.onclick=()=>{if(!confirm("この項目を削除しますか？"))return;day.tasks.splice(i,1);render();persist()};
+  row.append(check,label,del);host.append(row);
+ });
+}
+function addDailyTask(){
+ const field=$("dailyTaskText"),t=field.value.trim();if(!t){field.focus();return}
+ day.tasks=normalizeDailyTasks(day.tasks);day.tasks.push({t,d:false});field.value="";render();persist();
+}
+$("addDailyTask").onclick=addDailyTask;
+$("dailyTaskText").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addDailyTask()}});
+let statsDays=7;
+const statsMoodNames=["つらい","いまいち","普通","良い","最高"];
+const statsMealNames=["朝食","昼食","夕食","間食"];
+function collectStats(days,end,source=db,extras=extra){
+ const dates=Array.from({length:days},(_,i)=>offsetDate(end,i-days+1));
+ const r={dates,weights:[],habits:new Map(),moods:[0,0,0,0,0],water:[],meals:[0,0,0,0],mealDays:0,habitDone:0,habitTotal:0,taskDone:0,taskTotal:0};
+ dates.forEach((d,i)=>{
+  const rec=source.days?.[d];
+  if(rec&&typeof rec==="object"){
+   const weight=Number(rec.weight);
+   if(Number.isFinite(weight)&&weight>0)r.weights.push({i,date:d,value:weight});
+   for(const item of safeArray(rec.habits)){
+    if(!item||typeof item.t!=="string")continue;
+    const entry=r.habits.get(item.t)||{done:0,total:0};
+    entry.total++;r.habitTotal++;
+    if(item.d){entry.done++;r.habitDone++}
+    r.habits.set(item.t,entry);
+   }
+   const mood=statsMoodNames.findIndex(name=>String(rec.mood??"").includes(name));
+   if(mood>=0)r.moods[mood]++;
+   const explicit=rec.waterMl!==undefined&&rec.waterMl!==null&&rec.waterMl!=="";
+   const ml=explicit?Number(rec.waterMl):Number(rec.water)*200;
+   if(Number.isFinite(ml)&&ml>=0&&(explicit||ml>0))r.water.push(ml);
+   const tasks=normalizeDailyTasks(rec.tasks);r.taskTotal+=tasks.length;r.taskDone+=tasks.filter(t=>t.d).length;
+  }
+  const meals=safeArray(extras.meals?.[d]).filter(m=>m&&typeof m.name==="string"&&m.name.trim());
+  if(meals.length)r.mealDays++;
+  for(const meal of meals){const j=statsMealNames.indexOf(meal.type||"朝食");if(j>=0)r.meals[j]++}
+ });
+ return r;
+}
+function statsDate(d){return Number(d.slice(5,7))+"/"+Number(d.slice(8,10))}
+function statsWeightSvg(data,dates){
+ if(!data.length)return '<div class="stats-note">この期間の体重記録はありません。</div>';
+ const vals=data.map(p=>p.value),low=Math.floor(Math.min(...vals)-.5),high=Math.ceil(Math.max(...vals)+.5);
+ const x=i=>42+i*264/Math.max(1,dates.length-1),y=v=>12+(high-v)*102/(high-low);
+ const guides=[high,(high+low)/2,low].map(v=>'<line x1="42" x2="306" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#527779" stroke-dasharray="3 4"/><text x="35" y="'+(y(v)+3)+'" text-anchor="end">'+v.toFixed(1)+'</text>').join("");
+ const dots=data.map(p=>'<circle cx="'+x(p.i)+'" cy="'+y(p.value)+'" r="3" fill="#a6e4ce"><title>'+p.date+'：'+p.value.toFixed(1)+'kg</title></circle>').join("");
+ const path=data.map((p,i)=>(i?'L':'M')+x(p.i)+' '+y(p.value)).join(" ");
+ return '<svg class="stats-chart" viewBox="0 0 320 140" role="img" aria-label="体重の推移、単位kg"><text x="4" y="8">kg</text>'+guides+'<path d="'+path+'" fill="none" stroke="#a6e4ce" stroke-width="1.8"/>'+dots+'<text x="42" y="134">'+statsDate(dates[0])+'</text><text x="306" y="134" text-anchor="end">'+statsDate(dates[dates.length-1])+'</text></svg>';
+}
+function statsText(id,value){$(id).textContent=value}
+function statsBar(host,label,caption,value,max){
+ const row=document.createElement("div");row.className="stats-bar-row";
+ const name=document.createElement("span");name.textContent=label;
+ const count=document.createElement("small");count.textContent=caption;
+ const bar=document.createElement("progress");bar.max=Math.max(1,max);bar.value=value;bar.setAttribute("aria-label",label+"："+caption);
+ row.append(name,count,bar);host.append(row);
+}
+function renderStats(){
+ const s=collectStats(statsDays,today()),last=s.weights.at(-1),first=s.weights[0];
+ statsText("statsRange",s.dates[0].replaceAll("-","/")+" 〜 "+s.dates.at(-1).replaceAll("-","/"));
+ document.querySelectorAll("[data-stats-days]").forEach(btn=>btn.setAttribute("aria-pressed",String(Number(btn.dataset.statsDays)===statsDays)));
+ statsText("statsWeight",last?last.value.toFixed(1)+" kg":"--");
+ const diff=last&&first?last.value-first.value:0;
+ statsText("statsWeightDiff",s.weights.length>=2?(diff>0?"+":"")+diff.toFixed(1)+" kg":"--");
+ $("statsWeightChart").innerHTML=statsWeightSvg(s.weights,s.dates);
+ statsText("statsWeightNote",s.weights.length+"日分の記録"+(last?"・最新 "+statsDate(last.date):"")+"。未入力の日は点を表示しません。");
+ const pct=s.habitTotal?Math.round(s.habitDone*100/s.habitTotal):0;
+ statsText("statsHabitTotal",s.habitTotal?pct+"%（"+s.habitDone+"/"+s.habitTotal+"）":"記録なし");
+ $("statsHabitProgress").value=pct;
+ const habits=$("statsHabitList");habits.replaceChildren();
+ for(const [name,v] of s.habits)statsBar(habits,name,v.done+"/"+v.total+"日",v.done,v.total);
+ const moodTotal=s.moods.reduce((a,b)=>a+b,0),mood=$("statsMoodList");mood.replaceChildren();
+ statsMoodNames.forEach((name,i)=>statsBar(mood,name,s.moods[i]+"日",s.moods[i],moodTotal));
+ statsText("statsMoodNote",moodTotal+"日記録・未記録 "+(statsDays-moodTotal)+"日");
+ statsText("statsWater",s.water.length?Math.round(s.water.reduce((a,b)=>a+b,0)/s.water.length).toLocaleString("ja-JP")+" ml":"--");
+ statsText("statsWaterGoal",s.water.filter(v=>v>=2000).length+" 日");
+ statsText("statsWaterNote",s.water.length+"日記録・未記録 "+(statsDays-s.water.length)+"日。未入力の日は平均に含めません。");
+ const mealTotal=s.meals.reduce((a,b)=>a+b,0),mealHost=$("statsMealList");mealHost.replaceChildren();
+ statsText("statsMeals",mealTotal+" 件");
+ statsMealNames.forEach((name,i)=>statsBar(mealHost,name,s.meals[i]+"件",s.meals[i],mealTotal));
+ statsText("statsMealNote",s.mealDays+"日分の食事記録。登録した食べ物の件数を表示します。");
+ const taskPct=s.taskTotal?Math.round(s.taskDone*100/s.taskTotal):0;
+ statsText("statsTasks",s.taskTotal?s.taskDone+"/"+s.taskTotal+" 完了（"+taskPct+"%）":"記録なし");
+ $("statsTaskProgress").value=taskPct;
+}
+function showStats(show){
+ setMenuOpen(false);$("homePage").hidden=show;$("statsPage").hidden=!show;
+ if(show){renderStats();$("statsHeading").focus({preventScroll:true})}
+ else{$("menuToggle").focus({preventScroll:true})}
+ window.scrollTo(0,0);
+}
+$("statsBtn").onclick=()=>showStats(true);
+$("statsBack").onclick=()=>showStats(false);
+document.querySelectorAll("[data-stats-days]").forEach(btn=>btn.onclick=()=>{statsDays=Number(btn.dataset.statsDays);renderStats()});
 function setMenuOpen(open){
 const menu=$('appMenu'),button=$('menuToggle');
 menu.hidden=!open;button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',open?'メニューを閉じる':'メニューを開く');
