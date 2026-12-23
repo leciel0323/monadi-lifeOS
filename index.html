@@ -21,9 +21,6 @@ button:disabled{opacity:.6;cursor:default}
 .mood-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .mood-row button{font-size:12px;padding:8px 2px}
 .mood-row button[aria-pressed="true"]{border:2px solid #a6e4ce;background:#3b666a}
-.food-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.food-fields label{margin:0}
-.food-fields input{width:100%}
 .muted{color:#a1c4c5}
 #weather,#history{margin:9px 0;line-height:1.7}
 #weather a,#history a{color:#a6e4ce}
@@ -37,7 +34,6 @@ section{min-width:0}
 .meal-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .meal-tabs button{padding:11px 2px;font-size:13px}
 .meal-tabs button[aria-selected="true"]{background:#3b666a;border:2px solid #a6e4ce}
-.kcal-preview{display:block;min-height:36px;padding:8px;color:#a6e4ce;border:1px solid #527779;line-height:1.5}
 .mood-option{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px}
 .mood-option svg{width:min(100%,52px);height:auto}
 .water-bottles{display:flex;flex-wrap:wrap;align-items:end;gap:7px;padding:8px 0}
@@ -63,12 +59,6 @@ section{min-width:0}
 .delete-btn:focus-visible{outline:2px solid #a6e4ce}
 .habit-info{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
 .streak-text{color:#a6e4ce;font-size:11px}
-.food-search{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-.food-search button{white-space:nowrap;flex:0 0 auto}
-.food-search small{flex:1 1 auto;min-width:0}
-.food-results{display:grid;gap:5px}
-.food-choice{display:block;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere;padding:10px}
-.food-choice[aria-pressed="true"]{border:2px solid #a6e4ce;background:#3b666a}
 .full-add{width:100%}
 
 /* Date: always open, native picker on date text, frameless arrows */
@@ -91,7 +81,7 @@ section{min-width:0}
 .mood-row .mood-option.selected,.mood-row .mood-option.selected[aria-pressed="true"]{outline:2px solid #a6e4ce;outline-offset:-2px;background:#193c42;border:0;border-radius:0}
 .mood-row .mood-option.selected span:last-child{text-decoration:none}
 #mealSaved{min-height:1em;color:#a6e4ce}
-.meal-input-row{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px;align-items:end}
+.meal-input-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:end}
 .meal-input-row label{min-width:0;margin:8px 0}
 .meal-input-row input{width:100%;min-width:0}
 .sync-status{color:#a1c4c5;font-size:12px;line-height:1.6;padding:4px 8px;overflow-wrap:anywhere}.app-menu #logoutBtn[hidden]{display:none}</style></head>
@@ -129,11 +119,8 @@ section{min-width:0}
 </div></section>
 <section class="panel" data-panel="meals"><button class="panel-head" type="button" aria-expanded="true"><strong>食事</strong><span class="mini" id="foodTotal"></span><span class="chevron">▼</span></button><div class="panel-body stack">
 <div class="meal-tabs" id="mealTabs" role="tablist" aria-label="食事区分"></div><div id="mealList"></div><div>
-<div class="meal-input-row"><label>食べたもの<input id="mealName" placeholder="例：ヨーグルト" autocomplete="off"></label><label>食べた量 (g)<input id="mealGrams" type="number" min="1" max="10000" step="1" inputmode="decimal" value="100"></label></div>
-<div class="food-search"><button id="foodSearch" type="button">食品を検索</button><small id="foodSearchStatus" role="status">食品名を入力して検索</small></div>
-<div id="foodResults" class="food-results" role="group" aria-label="検索した食品の候補"></div><div id="mealSaved" class="mini" role="status"></div>
-<div><span class="mini">推定カロリー</span><output id="mealKcalPreview" class="kcal-preview">食品を選択すると計算します</output></div>
-
+<div class="meal-input-row"><label>食べたもの<input id="mealName" placeholder="例：ヨーグルト" autocomplete="off"></label></div>
+<div id="mealSaved" class="mini" role="status"></div>
 <button type="button" id="addMeal" class="action full-add">食事を追加</button></div>
 </div></section>
 <section class="panel" data-panel="memo"><button class="panel-head" type="button" aria-expanded="true"><strong>メモ</strong><span class="chevron">▼</span></button><div class="panel-body"><textarea id="memo" placeholder="思いついたこと、今日の記録…" aria-label="メモ"></textarea></div></section>
@@ -155,7 +142,7 @@ if(!collapsed||typeof collapsed!=="object")collapsed={};
 // Keep the original local data once before repairing the legacy habit configuration.
 const HABIT_RECOVERY_KEY="lifelog-habit-recovery-v1";
 try{const raw=localStorage.getItem(DATA_KEY);if(raw&&!localStorage.getItem(HABIT_RECOVERY_KEY))localStorage.setItem(HABIT_RECOVERY_KEY,raw)}catch{}
-let date=today(),day,requestId=0,activeMeal="朝食",selectedFood=null,foodSearchSeq=0;
+let date=today(),day,requestId=0,activeMeal="朝食";
 function persist(){try{localStorage.setItem(DATA_KEY,JSON.stringify(db));localStorage.setItem(EXTRA_KEY,JSON.stringify(extra));$('notice').textContent="端末に保存済み";window.lifeLogSync?.changed()}catch{$('notice').textContent="保存できませんでした。バックアップしてください"}}
 function escapeText(t){return String(t??"")}
 function stamp(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
@@ -240,93 +227,37 @@ $('weightCurrent').textContent=day.weight!==""&&w>0?w.toFixed(1):"--";$('weightR
 renderMeals();
 }
 
-function mealCalories(m){if(m.kcal!==null&&m.kcal!==""&&Number.isFinite(Number(m.kcal)))return Number(m.kcal);return null}
 function renderMeals(){
 const tabs=$('mealTabs');tabs.replaceChildren();
 for(const name of ["朝食","昼食","夕食","間食"]){const b=document.createElement("button");b.type="button";b.textContent=name;b.setAttribute("role","tab");b.setAttribute("aria-selected",String(activeMeal===name));b.onclick=()=>{activeMeal=name;renderMeals()};tabs.append(b)}
-const meals=safeArray(extra.meals[date]);const root=$('mealList');root.replaceChildren();let sum=0,unknown=0;
-meals.forEach((meal,i)=>{const cal=mealCalories(meal);if(cal===null)unknown++;else sum+=cal;if((meal.type||"朝食")!==activeMeal)return;
-const div=document.createElement("div");div.className="line";const label=document.createElement("span");label.textContent=meal.name+(cal!==null?" / "+Math.round(cal)+"kcal":" / 栄養情報なし");
+const meals=safeArray(extra.meals[date]);const root=$('mealList');root.replaceChildren();
+meals.forEach((meal,i)=>{if((meal.type||"朝食")!==activeMeal)return;
+const div=document.createElement("div");div.className="line";const label=document.createElement("span");label.textContent=meal.name;
 const btn=document.createElement("button");btn.className="delete-btn";btn.textContent="×";btn.setAttribute("aria-label",meal.name+"を削除");btn.onclick=()=>{meals.splice(i,1);persist();renderMeals()};div.append(label,btn);root.append(div)});
 if(!root.children.length){const p=document.createElement("small");p.textContent=activeMeal+"の記録はありません";root.append(p)}
-$('foodTotal').textContent=meals.length+"件"+(meals.length>unknown?" / "+Math.round(sum)+"kcal":"")+(unknown?"（未計算 "+unknown+"件）":"");
+$('foodTotal').textContent=meals.length+"件";
 }
 
-function foodKcalPer100(product){
-const nutrients=product.nutriments||{};
-const direct=nutrients["energy-kcal_100g"]==null?NaN:Number(nutrients["energy-kcal_100g"]);
-if(Number.isFinite(direct)&&direct>=0&&direct<1000)return direct;
-const energy=nutrients["energy_100g"]==null?NaN:Number(nutrients["energy_100g"]);
-if(Number.isFinite(energy)&&energy>=0&&energy<4200)return energy/4.184;
-return null;
-}
-function updateKcalPreview(){
-const grams=Number($('mealGrams').value);
-const kcal=selectedFood&&Number.isFinite(grams)&&grams>0?selectedFood.kcal100*grams/100:null;
-$('mealKcalPreview').textContent=kcal===null?"食品を選択すると計算します":Math.round(kcal)+" kcal（"+grams+"gの推定値）";
-}
-function clearFoodSelection(){
-selectedFood=null;$('foodResults').replaceChildren();$('foodSearchStatus').textContent="食品名を入力して検索";updateKcalPreview();
-}
-
-let foodCatalogPromise;
-function getFoodCatalog(){
- if(!foodCatalogPromise)foodCatalogPromise=fetch('./food-db-jp.json').then(r=>{if(!r.ok)throw Error('food database unavailable');return r.json()}).then(rows=>{
- if(!Array.isArray(rows)||rows.length<2000)throw Error('invalid food database');return rows
- }).catch(e=>{foodCatalogPromise=null;throw e});
- return foodCatalogPromise;
-}
-const foodAliases={'ご飯':'めし','ごはん':'めし','白米':'めし','お米':'こめ','たまご':'鶏卵','玉子':'鶏卵','卵':'鶏卵','ゆで卵':'鶏卵 全卵 ゆで','パスタ':'スパゲッティ','豆腐':'とうふ','食パン':'食パン','鶏肉':'にわとり','鶏むね':'にわとり むね','豚肉':'ぶた','牛肉':'うし'};
-function normalizeFood(value){
- return String(value??'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-96)).replace(/[\s\[\]<>（）()･・、。\-]/g,'');
-}
-async function searchFood(){
- const rawQuery=$('mealName').value.trim();if(!rawQuery){$('mealName').focus();return}
- const seq=++foodSearchSeq;selectedFood=null;updateKcalPreview();
- $('foodSearch').disabled=true;$('foodSearchStatus').textContent="日本の食品成分表を検索中…";$('foodResults').replaceChildren();
- try{
-  const rows=await getFoodCatalog();if(seq!==foodSearchSeq)return;
-  const expanded=foodAliases[rawQuery]||rawQuery;
-  const keyword=normalizeFood(expanded);
-  const original=normalizeFood(rawQuery);
-  const candidates=rows.map(row=>{
-    const normalized=normalizeFood(row[1]);
-    const match=normalized.includes(keyword)||normalized.includes(original);
-    if(!match)return null;
-    let score=normalized===keyword?0:normalized.startsWith(keyword)?1:normalized.includes(keyword)?2:3;
-    if(normalized.includes('ゆで')&&/ゆで|茹で/.test(rawQuery))score-=0.5;
-    return {row,score};
-  }).filter(Boolean).sort((a,b)=>a.score-b.score||a.row[1].length-b.row[1].length).slice(0,12);
-  $('foodSearchStatus').textContent=candidates.length?candidates.length+"件表示（100gあたり）":"該当する食品が見つかりません。ほかの名前でも検索できます";
-  const holder=$('foodResults');
-  candidates.forEach(({row})=>{
-   const [code,name,kcal100]=row;
-   const button=document.createElement("button");button.type="button";button.className="food-choice";
-   button.textContent=name+" — "+Math.round(kcal100)+"kcal / 100g";
-   button.onclick=()=>{
-    selectedFood={name,code:String(code),kcal100,source:"日本食品標準成分表2020年版（八訂）"};
-    $('mealName').value=name;
-    holder.querySelectorAll('.food-choice').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-    $('foodSearchStatus').textContent="食品を選択しました";
-    updateKcalPreview();
-   };
-   button.setAttribute("aria-pressed","false");holder.append(button);
-  });
- }catch(e){if(seq===foodSearchSeq)$('foodSearchStatus').textContent="食品データを読み込めませんでした。オンラインで再試行してください"}
- finally{if(seq===foodSearchSeq)$('foodSearch').disabled=false}
-}
 function addMeal(){
 const name=$('mealName').value.trim();if(!name){$('mealName').focus();return}
-const grams=Number($('mealGrams').value);
-if(!Number.isFinite(grams)||grams<=0){$('mealGrams').focus();return}
-const kcal=selectedFood?Math.round(selectedFood.kcal100*grams/100):null;
-(extra.meals[date]??=[]).push({type:activeMeal,name,kcal,grams,p:null,f:null,c:null,source:selectedFood?.source||null,code:selectedFood?.code||null});$('mealSaved').textContent=activeMeal+"に「"+name+"」を保存しました"+(kcal===null?"（カロリー未取得）":"");
-$('mealName').value="";selectedFood=null;$('foodResults').replaceChildren();$('foodSearchStatus').textContent="食品名を入力して検索";$('mealGrams').value="100";updateKcalPreview();persist();renderMeals();
+(extra.meals[date]??=[]).push({type:activeMeal,name});
+$('mealSaved').textContent=activeMeal+"に「"+name+"」を保存しました";
+$('mealName').value="";persist();renderMeals();
 }
-const pixel = (draw,cls="")=>'<svg viewBox="0 0 16 16" width="52" height="52" class="'+cls+'" role="img" aria-hidden="true" shape-rendering="crispEdges"><path fill="#a6e4ce" d="M4 1h8v2h2v2h1v7h-1v2h-2v1H4v-1H2v-2H1V5h1V3h2z"/><path fill="#102c32" d="M4 2h8v1H4zM2 5h1v7H2zM13 5h1v7h-1zM4 13h8v1H4zM5 6h2v2H5zM10 6h2v2h-2z"/>'+draw+'</svg>';
 function makeMoodArt(i){
-const paths=['M5 12h6v-1H5zM5 11h1V9H5zM10 9h1v2h-1z','M5 11h6v-1H5zM5 10h1V9H5zM10 9h1v1h-1z','M5 10h6v1H5z','M5 10h1v1H5zM6 11h4v1H6zM10 10h1v1h-1z','M5 9h1v2H5zM6 11h4v2H6zM10 9h1v2h-1z'];
-return pixel('<path fill="#102c32" d="'+paths[i]+'"/>');
+const eyes=[
+'M22 32h2v-1h3v2h-5z M31 31h3v1h2v1h-5z',
+'M23 31h4v2h-4z M31 31h4v2h-4z',
+'M24 31h2v2h-2z M32 31h2v2h-2z',
+'M24 31h2v2h-2z M32 31h2v2h-2z',
+'M22 32h2v-2h3v2h1v2h-2v-2h-2v2h-2z M30 32h2v-2h3v2h1v2h-2v-2h-2v2h-2z'];
+const mouths=[
+'M24 38v-2h2v-1h6v1h2v2h-2v-1h-6v1z',
+'M26 37v-1h2v-1h3v1h2v1h-2v-1h-3v1z',
+'M26 36h7v1h-7z',
+'M24 35h2v1h6v-1h2v2h-2v1h-6v-1h-2z',
+'M24 35h10v2h-1v2h-2v1h-4v-1h-2v-2h-1z'];
+return '<svg viewBox="9 3 42 50" width="52" height="52" aria-hidden="true" shape-rendering="crispEdges"><defs><clipPath id="tara-mood-'+i+'"><path d="M9 20H51V53H9zM15 14H51V22H15zM32 3H51V19H32z"/></clipPath></defs><image href="character-face.png" x="0" y="0" width="60" height="56" clip-path="url(#tara-mood-'+i+')" style="image-rendering:pixelated"/><path fill="#fdfde1" d="M21 28h16v13H21z"/><path fill="#05424a" d="'+eyes[i]+' '+mouths[i]+'"/></svg>';
 }
 function getWaterMl(){return Number.isFinite(Number(day.waterMl))?Math.max(0,Number(day.waterMl)):Math.max(0,Number(day.water)||0)*200}
 function renderBottles(ml){
@@ -371,7 +302,7 @@ $('prevDate').onclick=()=>openDay(offsetDate(date,-1));$('nextDate').onclick=()=
 $('weight').oninput=e=>{day.weight=e.target.value;render();persist()};$('weightGoal').oninput=e=>{extra.goals.weight=e.target.value;render();persist()};$('memo').oninput=e=>{day.memo=e.target.value;persist()};
 $('waterMinus').onclick=()=>{day.waterMl=Math.max(0,getWaterMl()-250);render();persist()};$('waterPlus').onclick=()=>{day.waterMl=getWaterMl()+250;render();persist()};
 $('addHabit').onclick=()=>{const t=$('habitText').value.trim();if(!t)return;if(!habitNamesOn(date).includes(t))updateHabitNames([...habitNamesOn(date),t]);$('habitText').value="";};
-$('addMeal').onclick=addMeal;$('foodSearch').onclick=searchFood;$('mealName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFood()}});$('mealName').addEventListener('input',()=>{foodSearchSeq++;$('foodSearch').disabled=false;clearFoodSelection()});$('mealGrams').addEventListener('input',updateKcalPreview);updateKcalPreview();
+$('addMeal').onclick=addMeal;$('mealName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addMeal()}});
 
 function setMenuOpen(open){
 const menu=$('appMenu'),button=$('menuToggle');
